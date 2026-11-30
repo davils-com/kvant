@@ -53,13 +53,16 @@ public class TestPki internal constructor(public val crypto: Crypto, private val
     /**
      * Issues the identity of a member, valid for the given host names and IP addresses.
      *
-     * @param hosts the host names and IP addresses the member is reached at, such as `localhost` and `127.0.0.1`.
+     * @param host the first host name or IP address the member is reached at, such as `localhost`; also the common
+     *   name of the certificate.
+     * @param more further host names and IP addresses, such as `127.0.0.1`.
      * @return the identity with its chain.
      * @since 1.0.0
      */
-    public suspend fun server(vararg hosts: String): Identity {
-        val names = hosts.map { host -> GeneralName.IpAddress.parseOrNull(host) ?: GeneralName.Dns(host) }
-        return issued(CertificateProfile.TlsServer, commonName = hosts.firstOrNull().orEmpty(), names = names)
+    public suspend fun server(host: String, vararg more: String): Identity {
+        val hosts = listOf(host) + more
+        val names = hosts.map { name -> GeneralName.IpAddress.parseOrNull(name) ?: GeneralName.Dns(name) }
+        return issued(CertificateProfile.TlsServer, commonName = host, names = names)
     }
 
     /**
