@@ -39,11 +39,11 @@ internal suspend fun unaryCall(
     headers: Metadata,
 ): Message = suspendCancellableCoroutine { continuation ->
     val call = channel.newCall(method, options)
-    continuation.invokeOnCancellation { call.cancel(CANCELLED, null) }
     call.start(UnaryListener { outcome -> continuation.resumeWith(outcome) }, headers)
     call.request(2)
     call.sendMessage(request)
     call.halfClose()
+    continuation.invokeOnCancellation { call.cancel(CANCELLED, null) }
 }
 
 internal fun serverStreamCall(
