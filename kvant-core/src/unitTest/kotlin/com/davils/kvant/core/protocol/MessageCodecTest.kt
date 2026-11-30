@@ -167,6 +167,12 @@ class MessageCodecTest : FunSpec({
             rejects(0x3A, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x01)
         }
 
+        test("with an empty packed list hold no value") {
+            val decoded = codec.decode(SampleMessage, byteArrayOf(0x52, 0x00))
+            decoded.has(SampleMessage.NUMBERS) shouldBe false
+            decoded shouldBe message(SampleMessage)
+        }
+
         test("with a fixed value beyond the message are refused") {
             rejects(0xF9, 0x01, 0x01).message shouldContain "exceeds its message"
         }
@@ -225,6 +231,16 @@ class MessageCodecTest : FunSpec({
             val few = MessageCodec(CodecLimits(maxFields = FIELD_LIMIT))
             val many = message(SampleMessage) { addLongs(SampleMessage.NUMBERS, listOf(1L, 2L, 3L)) }
             shouldThrow<MalformedMessageException> { few.decode(SampleMessage, codec.encode(many)) }
+        }
+
+        test("charge a nested message more than a value") {
+            val few = MessageCodec(CodecLimits(maxFields = 10))
+            val children = message(SampleMessage) {
+                addMessages(SampleMessage.CHILDREN, List(3) { message(SampleMessage) })
+            }
+            shouldThrow<MalformedMessageException> { few.decode(SampleMessage, codec.encode(children)) }
+            val one = message(SampleMessage) { addMessages(SampleMessage.CHILDREN, listOf(message(SampleMessage))) }
+            few.decode(SampleMessage, codec.encode(one)) shouldBe one
         }
 
         test("are shown by the codec") {

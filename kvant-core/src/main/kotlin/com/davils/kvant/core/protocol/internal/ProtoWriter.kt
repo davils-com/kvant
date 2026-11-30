@@ -14,7 +14,12 @@
  * limitations under the License.
  */
 
+@file:OptIn(DavilsInternal::class)
+
 package com.davils.kvant.core.protocol.internal
+
+import com.davils.kore.core.annotation.DavilsInternal
+import com.davils.kvant.core.protocol.MalformedMessageException
 
 private const val INITIAL_CAPACITY: Int = 64
 private const val SEVEN_BITS: Long = 0x7FL
@@ -22,7 +27,7 @@ private const val CONTINUATION: Int = 0x80
 private const val SEVEN: Int = 7
 private const val TAG_SHIFT: Int = 3
 
-internal class ProtoWriter {
+internal class ProtoWriter(private val limit: Int) {
     private var bytes: ByteArray = ByteArray(INITIAL_CAPACITY)
 
     var size: Int = 0
@@ -62,8 +67,10 @@ internal class ProtoWriter {
     }
 
     private fun ensure(extra: Int) {
-        val needed = size + extra
+        val needed = size.toLong() + extra
+        if (needed > limit) throw MalformedMessageException("the message is too large")
         if (needed <= bytes.size) return
-        bytes = bytes.copyOf(maxOf(a = needed, b = bytes.size * 2))
+        val grown = minOf(a = maxOf(a = needed, b = bytes.size * 2L), b = limit.toLong())
+        bytes = bytes.copyOf(grown.toInt())
     }
 }

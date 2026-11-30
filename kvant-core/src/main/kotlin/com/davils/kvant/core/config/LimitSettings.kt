@@ -81,6 +81,14 @@ public class LimitSettings internal constructor(builder: LimitSettingsBuilder) :
     public val maxFragmentEvents: Int = builder.maxFragmentEvents
 
     /**
+     * The most values one answer of etcd may hold, a nested message counting four times; an answer with more fails
+     * with [com.davils.kvant.core.failure.EtcdFailure.Malformed].
+     *
+     * @since 1.0.0
+     */
+    public val maxResponseValues: Int = builder.maxResponseValues
+
+    /**
      * The largest snapshot a client streams, in bytes.
      *
      * @since 1.0.0
@@ -105,6 +113,7 @@ public class LimitSettings internal constructor(builder: LimitSettingsBuilder) :
         checkLimit(::maxWatchesPerStream, maxWatchesPerStream.toLong(), 1L..Limits.MAX_WATCHES_PER_STREAM.toLong())
         checkLimit(::watchBuffer, watchBuffer.toLong(), 1L..Limits.MAX_WATCH_BUFFER.toLong())
         checkLimit(::maxFragmentEvents, maxFragmentEvents.toLong(), 1L..Limits.MAX_FRAGMENT_EVENTS.toLong())
+        checkLimit(::maxResponseValues, maxResponseValues.toLong(), 1L..Limits.MAX_RESPONSE_VALUES.toLong())
         checkLimit(::maxSnapshotBytes, maxSnapshotBytes, 1L..Limits.MAX_SNAPSHOT_BYTES)
     }
 
@@ -118,5 +127,5 @@ public class LimitSettings internal constructor(builder: LimitSettingsBuilder) :
         "LimitSettings(maxRequestBytes=$maxRequestBytes, maxResponseBytes=$maxResponseBytes, " +
             "maxTransactionOperations=$maxTransactionOperations, maxWatchesPerStream=$maxWatchesPerStream, " +
             "watchBuffer=$watchBuffer, maxFragmentEvents=$maxFragmentEvents, " +
-            "maxSnapshotBytes=$maxSnapshotBytes)"
+            "maxResponseValues=$maxResponseValues, maxSnapshotBytes=$maxSnapshotBytes)"
 }

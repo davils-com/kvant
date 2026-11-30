@@ -43,6 +43,7 @@ import com.davils.kvant.core.watch.WatchEvent
 import com.davils.kvant.core.watch.WatchEventType
 import kotlinx.io.bytestring.ByteString
 
+private val REVISIONS: LongRange = 0L until Long.MAX_VALUE
 private val EMPTY_HEADER: ResponseHeader = ResponseHeader(clusterId = 0L, memberId = 0L, revision = 0L, raftTerm = 0L)
 
 internal fun malformed(): Nothing = throw EtcdException(EtcdFailure.Malformed)
@@ -52,18 +53,23 @@ internal fun headerOf(message: Message?): ResponseHeader {
     return ResponseHeader(
         clusterId = header.long(ResponseHeaderMessage.CLUSTER_ID),
         memberId = header.long(ResponseHeaderMessage.MEMBER_ID),
-        revision = header.long(ResponseHeaderMessage.REVISION),
+        revision = revisionOf(header.long(ResponseHeaderMessage.REVISION)),
         raftTerm = header.long(ResponseHeaderMessage.RAFT_TERM),
     )
 }
 
 internal fun KeySpace.keyOf(raw: ByteString): ByteString = strip(raw) ?: malformed()
 
+internal fun revisionOf(raw: Long): Long {
+    if (raw !in REVISIONS) malformed()
+    return raw
+}
+
 internal fun KeySpace.keyValueOf(message: Message): KeyValue = KeyValue(
     key = keyOf(message.bytes(KeyValueMessage.KEY)),
     value = message.bytes(KeyValueMessage.VALUE),
-    createRevision = message.long(KeyValueMessage.CREATE_REVISION),
-    modRevision = message.long(KeyValueMessage.MOD_REVISION),
+    createRevision = revisionOf(message.long(KeyValueMessage.CREATE_REVISION)),
+    modRevision = revisionOf(message.long(KeyValueMessage.MOD_REVISION)),
     version = message.long(KeyValueMessage.VERSION),
     lease = message.long(KeyValueMessage.LEASE),
 )

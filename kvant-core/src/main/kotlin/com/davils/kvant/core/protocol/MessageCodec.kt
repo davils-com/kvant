@@ -56,9 +56,8 @@ public class MessageCodec(public val limits: CodecLimits = CodecLimits.DEFAULT) 
      * @since 1.0.0
      */
     public fun encode(message: Message): ByteArray {
-        val writer = ProtoWriter()
+        val writer = ProtoWriter(limits.maxMessageBytes)
         write(message, writer, depth = 1)
-        if (writer.size > limits.maxMessageBytes) throw MalformedMessageException("the message is too large")
         return writer.toByteArray()
     }
 
@@ -112,7 +111,7 @@ public class MessageCodec(public val limits: CodecLimits = CodecLimits.DEFAULT) 
                 )
             }
         }
-        val packed = ProtoWriter()
+        val packed = ProtoWriter(limits.maxMessageBytes)
         items.forEach { item -> packed.varint(scalarBits(item)) }
         writer.lengthDelimited(field.number, packed.toByteArray())
     }
@@ -139,17 +138,17 @@ public class MessageCodec(public val limits: CodecLimits = CodecLimits.DEFAULT) 
     }
 
     private fun child(message: Message, depth: Int): ByteArray {
-        val writer = ProtoWriter()
+        val writer = ProtoWriter(limits.maxMessageBytes)
         write(message, writer, depth + 1)
         return writer.toByteArray()
     }
 
     private fun read(schema: Schema, reader: ProtoReader, depth: Int, budget: Budget): Message {
         if (depth > limits.maxDepth) throw MalformedMessageException("messages nest too deep")
-        val state = ReadState(depth, budget)
+        val state = ReadState(schema = schema, depth = depth, budget = budget)
         while (reader.hasMore) {
             reader.next()
-            budget.charge()
+            budget.charge(cost = 1)
             readField(schema.fieldOrNull(reader.field), reader, state)
         }
         return Message(schema, state.values())
@@ -161,17 +160,16 @@ public class MessageCodec(public val limits: CodecLimits = CodecLimits.DEFAULT) 
         state.claim(field)
         val value = readSingle(field, reader, state)
         val isKept = field.oneOf != null || !isDefaultValue(value)
-        if (isKept) state.singular[field.number] = value
+        if (isKept) state.put(field.number, value)
     }
 
     private fun readRepeated(field: Field, reader: ProtoReader, state: ReadState) {
-        val into = state.repeated.getOrPut(field.number) { mutableListOf() }
         val isPacked = field.kind.isScalar && reader.wireType == WireType.LENGTH
-        if (!isPacked) return into.plusAssign(readSingle(field, reader, state))
+        if (!isPacked) return state.append(number = field.number, value = readSingle(field, reader, state))
         val packed = reader.window()
         while (packed.hasMore) {
-            state.budget.charge()
-            into += scalar(field.kind, packed.varint())
+            state.budget.charge(cost = 1)
+            state.append(number = field.number, value = scalar(field.kind, packed.varint()))
         }
     }
 
@@ -182,7 +180,7 @@ public class MessageCodec(public val limits: CodecLimits = CodecLimits.DEFAULT) 
             )
         }
         return when (field.kind) {
-            FieldKind.MESSAGE -> read(
+            FieldKind.MESSAGE -> nested(
                 schema = field.messageSchema,
                 reader = reader.window(),
                 depth = state.depth + 1,
@@ -199,33 +197,55 @@ public class MessageCodec(public val limits: CodecLimits = CodecLimits.DEFAULT) 
         }
     }
 
+    private fun nested(schema: Schema, reader: ProtoReader, depth: Int, budget: Budget): Message {
+        budget.charge(cost = NESTED_COST)
+        return read(schema = schema, reader = reader, depth = depth, budget = budget)
+    }
+
     private class Budget(private var remaining: Int) {
-        fun charge() {
-            remaining -= 1
+        fun charge(cost: Int) {
+            remaining -= cost
             if (remaining < 0) throw MalformedMessageException("the message holds too many values")
         }
     }
 
-    private class ReadState(val depth: Int, val budget: Budget) {
-        val singular: MutableMap<Int, Any> = mutableMapOf()
-        val repeated: MutableMap<Int, MutableList<Any>> = mutableMapOf()
-        private val seen: MutableSet<Int> = mutableSetOf()
-        private val chosen: MutableSet<String> = mutableSetOf()
+    private class Repeated(val items: MutableList<Any>)
+
+    private class ReadState(private val schema: Schema, val depth: Int, val budget: Budget) {
+        private val fields: MutableMap<Int, Any> = mutableMapOf()
 
         fun claim(field: Field) {
-            if (!seen.add(field.number)) throw MalformedMessageException("field ${field.number} repeats")
-            val group = field.oneOf ?: return
-            if (!chosen.add(group)) throw MalformedMessageException("a oneof is set twice")
+            if (fields.containsKey(field.number)) throw MalformedMessageException("field ${field.number} repeats")
+            val group = field.oneOf
+            val isChosen =
+                group != null && schema.fields.any { other -> other.oneOf == group && other.number in fields }
+            if (isChosen) throw MalformedMessageException("a oneof is set twice")
+            fields[field.number] = Claimed
+        }
+
+        fun put(number: Int, value: Any) {
+            fields[number] = value
+        }
+
+        fun append(number: Int, value: Any) {
+            val list = fields.getOrPut(number) { Repeated(mutableListOf()) } as Repeated
+            list.items += value
         }
 
         fun values(): Map<Int, Any> {
-            val all = singular.toMutableMap<Int, Any>()
-            repeated.forEach { (number, list) -> all[number] = list.immutableList() }
-            return all.immutableMap()
+            val kept = fields.filterValues { value -> value !== Claimed }
+            if (kept.isEmpty()) return NO_VALUES
+            val frozen = kept.mapValues { (_, value) -> (value as? Repeated)?.run { items.immutableList() } ?: value }
+            return frozen.immutableMap()
         }
     }
 
+    private object Claimed
+
     private companion object {
+        const val NESTED_COST: Int = 3
+        val NO_VALUES: Map<Int, Any> = emptyMap<Int, Any>().immutableMap()
+
         fun scalar(kind: FieldKind, raw: Long): Any {
             if (!kind.fits(raw)) throw MalformedMessageException("a number is out of the range of its field")
             if (kind == FieldKind.BOOL) return raw == 1L

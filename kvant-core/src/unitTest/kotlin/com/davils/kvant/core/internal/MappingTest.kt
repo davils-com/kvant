@@ -29,6 +29,7 @@ import com.davils.kvant.core.internal.discovery.recordsOf
 import com.davils.kvant.core.internal.mapping.eventOf
 import com.davils.kvant.core.internal.mapping.headerOf
 import com.davils.kvant.core.internal.mapping.keyOf
+import com.davils.kvant.core.internal.mapping.revisionOf
 import com.davils.kvant.core.internal.mapping.txnResultOf
 import com.davils.kvant.core.internal.request.KeySpace
 import com.davils.kvant.core.internal.request.RangeEnd
@@ -94,6 +95,14 @@ class MappingTest : FunSpec({
         }
     }
 
+    context("a revision") {
+        test("that is negative or the largest number is malformed") {
+            revisionOf(1L) shouldBe 1L
+            shouldThrow<EtcdException> { revisionOf(-1L) }.failure shouldBe EtcdFailure.Malformed
+            shouldThrow<EtcdException> { revisionOf(Long.MAX_VALUE) }.failure shouldBe EtcdFailure.Malformed
+        }
+    }
+
     context("a name") {
         test("of a host follows RFC 1123") {
             isHostName("etcd-0.example.com") shouldBe true
@@ -114,6 +123,12 @@ class MappingTest : FunSpec({
             isShowableName("names", maximum = 4) shouldBe false
             isShowableName("a\uD800", maximum = 4) shouldBe false
             isShowableName("a‮", maximum = 4) shouldBe false
+        }
+
+        test("of a token holds visible ASCII only") {
+            isTokenCharacter('a') shouldBe true
+            isTokenCharacter(' ') shouldBe false
+            isTokenCharacter('\u007f') shouldBe false
         }
 
         test("of a token is sized") {

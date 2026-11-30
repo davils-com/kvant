@@ -104,6 +104,18 @@ public class LimitSettingsBuilder internal constructor() : ValidatingBuilder<Lim
         }
 
     /**
+     * See [LimitSettings.maxResponseValues]; [Limits.DEFAULT_MAX_RESPONSE_VALUES] unless it is set.
+     *
+     * @throws IllegalStateException if this builder was evaluated already.
+     * @since 1.0.0
+     */
+    public var maxResponseValues: Int = Limits.DEFAULT_MAX_RESPONSE_VALUES
+        set(value) {
+            checkOpen()
+            field = value
+        }
+
+    /**
      * See [LimitSettings.maxSnapshotBytes]; [Limits.DEFAULT_MAX_SNAPSHOT_BYTES] unless it is set.
      *
      * @throws IllegalStateException if this builder was evaluated already.

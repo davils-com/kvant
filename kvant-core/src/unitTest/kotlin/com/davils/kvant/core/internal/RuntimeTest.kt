@@ -34,8 +34,14 @@ import com.davils.kvant.core.internal.fixture.GatedExchange
 import com.davils.kvant.core.internal.fixture.RecordingCall
 import com.davils.kvant.core.internal.grpc.Duplex
 import com.davils.kvant.core.internal.grpc.StreamEvent
+import com.davils.kvant.core.internal.grpc.UnaryListener
+import com.davils.kvant.core.protocol.Message
+import com.davils.kvant.core.protocol.fixture.SampleMessage
+import com.davils.kvant.core.protocol.message
 import com.davils.kvant.core.security.Authentication
 import com.davils.kvant.core.telemetry.Telemetry
+import io.grpc.Metadata
+import io.grpc.Status
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -43,6 +49,8 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import java.security.MessageDigest
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 private const val DIGEST_BYTES: Int = 32
 private const val FIRST_TOKEN: String = "token-1"
@@ -67,6 +75,17 @@ class RuntimeTest : FunSpec({
             call.requested shouldBe 1
             call.sent shouldBe 1
             call.cancels shouldBe 1
+        }
+    }
+
+    context("a unary call") {
+        test("that answers twice fails instead of returning the last answer") {
+            var outcome: Result<Message>? = null
+            val listener = UnaryListener { result -> outcome = result }
+            listener.onMessage(message(SampleMessage))
+            listener.onMessage(message(SampleMessage))
+            listener.onClose(Status.OK, Metadata())
+            outcome?.isFailure shouldBe true
         }
     }
 
@@ -110,7 +129,10 @@ class RuntimeTest : FunSpec({
 
     context("a kept lease") {
         test("is not expired before its first renewal") {
-            KeptLease(1L).isExpired shouldBe false
+            val lease = KeptLease(1L)
+            lease.isExpired shouldBe false
+            lease.expiresAt = TimeSource.Monotonic.markNow() - 1.seconds
+            lease.isExpired shouldBe true
         }
     }
 

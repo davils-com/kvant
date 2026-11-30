@@ -133,6 +133,21 @@ public object Limits {
     public const val MAX_FRAGMENT_EVENTS: Int = 16_777_216
 
     /**
+     * The most values one answer of etcd may hold unless another number is configured: 4194304. A nested message
+     * counts four times, so that cheap input cannot grow into many objects.
+     *
+     * @since 1.0.0
+     */
+    public const val DEFAULT_MAX_RESPONSE_VALUES: Int = 4_194_304
+
+    /**
+     * The hard bound of the values of one answer: 268435456.
+     *
+     * @since 1.0.0
+     */
+    public const val MAX_RESPONSE_VALUES: Int = 268_435_456
+
+    /**
      * The largest snapshot unless another size is configured: 16 GiB.
      *
      * @since 1.0.0

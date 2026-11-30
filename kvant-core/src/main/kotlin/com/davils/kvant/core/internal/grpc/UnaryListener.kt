@@ -24,17 +24,19 @@ import io.grpc.ClientCall
 import io.grpc.Metadata
 import io.grpc.Status
 
-private const val NO_RESPONSE: String = "The server closed the call without a response"
+private const val NO_RESPONSE: String = "The server closed the call without exactly one response"
 
 internal class UnaryListener(private val complete: (Result<Message>) -> Unit) : ClientCall.Listener<Message>() {
     private var response: Message? = null
+    private var count: Int = 0
 
     override fun onMessage(message: Message) {
+        count += 1
         response = message
     }
 
     override fun onClose(status: Status, trailers: Metadata) {
-        val received = response
+        val received = response.takeIf { count <= 1 }
         if (!status.isOk) return complete(Result.failure(status.asException(trailers)))
         if (received == null) {
             return complete(
