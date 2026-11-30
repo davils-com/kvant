@@ -124,6 +124,7 @@ internal class LeaseKeeper(
             opened.stream.request(1)
             event = opened.stream.inbox.receive()
         }
+        invoker.closedFailure(event as StreamEvent.Closed)?.let { failure -> failAll(failure) }
     }
 
     private suspend fun renewed(response: Message) {

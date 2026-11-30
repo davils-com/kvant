@@ -153,10 +153,7 @@ internal class WatchStream(
     }
 
     private suspend fun judged(closed: StreamEvent.Closed) {
-        val verdict = verdictOf(closed.status, isWrite = false)
-        val isFatal = !verdict.isRetryable && verdict.failure is EtcdFailure.Server
-        if (isFatal) failAll(EtcdException(verdict.failure, closed.status.asException(closed.trailers)))
-        if (verdict.isTokenStale) invoker.tokens.current()?.let(invoker.tokens::invalidate)
+        invoker.closedFailure(closed)?.let { failure -> failAll(failure) }
     }
 
     private suspend fun dispatched(response: Message) {

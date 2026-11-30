@@ -28,6 +28,7 @@ import com.davils.kvant.core.endpoint.Endpoint
 import com.davils.kvant.core.failure.EtcdException
 import com.davils.kvant.core.failure.EtcdFailure
 import com.davils.kvant.core.failure.StatusCode
+import com.davils.kvant.core.internal.grpc.StreamEvent
 import com.davils.kvant.core.internal.grpc.openDuplex
 import com.davils.kvant.core.internal.grpc.serverStreamCall
 import com.davils.kvant.core.internal.grpc.unaryCall
@@ -127,6 +128,13 @@ internal class Invoker(private val parts: InvokerParts) {
             throw EtcdException(EtcdFailure.Refused(ClientViolationCodes.REQUEST_TOO_LARGE), tooLarge)
         }
         return bytes
+    }
+
+    suspend fun closedFailure(closed: StreamEvent.Closed): EtcdException? {
+        val verdict = verdictOf(closed.status, isWrite = false)
+        if (verdict.isTokenStale) tokens.current()?.let(tokens::invalidate)
+        if (!isFinal(verdict.failure)) return null
+        return EtcdException(verdict.failure, closed.status.asException(closed.trailers))
     }
 
     fun streamFailure(failure: Throwable, attempt: Attempt?): Throwable {
