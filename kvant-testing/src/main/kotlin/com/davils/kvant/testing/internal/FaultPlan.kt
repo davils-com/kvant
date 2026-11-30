@@ -16,8 +16,6 @@
 
 package com.davils.kvant.testing.internal
 
-import io.grpc.Status
-
 internal class FaultPlan {
     private val planned: MutableList<PlannedFailure> = mutableListOf()
 
@@ -27,11 +25,11 @@ internal class FaultPlan {
     }
 
     @Synchronized
-    fun next(method: String): Status? {
+    fun next(method: String): PlannedFailure? {
         val match = planned.firstOrNull { failure -> failure.method == null || failure.method == method } ?: return null
         match.remaining -= 1
         if (match.remaining <= 0) planned -= match
-        return match.status
+        return match
     }
 
     @Synchronized

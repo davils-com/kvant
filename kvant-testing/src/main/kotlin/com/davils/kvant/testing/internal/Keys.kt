@@ -25,7 +25,7 @@ internal object Keys {
     val ORDER: Comparator<ByteString> = Comparator { left, right -> compare(left, right) }
 
     fun compare(left: ByteString, right: ByteString): Int {
-        val shared = minOf(left.size, right.size)
+        val shared = minOf(a = left.size, b = right.size)
         val difference = (0 until shared).firstOrNull { index -> left[index] != right[index] }
         if (difference == null) return left.size.compareTo(right.size)
         return (left[difference].toInt() and BYTE_MASK).compareTo(right[difference].toInt() and BYTE_MASK)
@@ -33,7 +33,7 @@ internal object Keys {
 
     fun inRange(key: ByteString, start: ByteString, end: ByteString): Boolean {
         if (end.size == 0) return key == start
-        val isAfterStart = compare(key, start) >= 0
-        return isAfterStart && (end == ALL_KEYS || compare(key, end) < 0)
+        val isAfterStart = compare(left = key, right = start) >= 0
+        return isAfterStart && (end == ALL_KEYS || compare(left = key, right = end) < 0)
     }
 }

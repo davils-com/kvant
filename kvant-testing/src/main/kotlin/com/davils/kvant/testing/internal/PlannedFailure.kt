@@ -18,4 +18,9 @@ package com.davils.kvant.testing.internal
 
 import io.grpc.Status
 
-internal class PlannedFailure(val method: String?, val status: Status, var remaining: Int)
+internal class PlannedFailure(
+    val method: String?,
+    val status: Status,
+    var remaining: Int,
+    val kind: FaultKind = FaultKind.FAIL,
+)

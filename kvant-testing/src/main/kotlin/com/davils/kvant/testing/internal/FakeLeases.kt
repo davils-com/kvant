@@ -56,7 +56,7 @@ internal class FakeLeases(private val time: TimeSource) {
     }
 
     fun detach(id: Long, key: ByteString) {
-        leases[id]?.keys?.remove(key)
+        leases[id]?.run { keys.remove(key) }
     }
 
     fun expired(): List<FakeLease> {

@@ -24,6 +24,7 @@ package com.davils.kvant.testing
  * @throws IllegalArgumentException if an option is out of its bounds.
  * @since 1.0.0
  */
+@Suppress("MissingUseCall")
 public fun testEtcd(configure: TestEtcdBuilder.() -> Unit = {}): TestEtcd {
     val builder = TestEtcdBuilder()
     builder.configure()

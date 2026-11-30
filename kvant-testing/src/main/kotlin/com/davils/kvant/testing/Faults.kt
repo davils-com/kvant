@@ -23,8 +23,10 @@ import com.davils.kvant.core.failure.ServerError
 import com.davils.kvant.core.failure.StatusCode
 import com.davils.kvant.testing.internal.FakeFailure
 import com.davils.kvant.testing.internal.FakeState
+import com.davils.kvant.testing.internal.FaultKind
 import com.davils.kvant.testing.internal.FaultPlan
 import com.davils.kvant.testing.internal.PlannedFailure
+import io.grpc.Metadata
 import io.grpc.Status
 
 /**
@@ -59,6 +61,48 @@ public class Faults internal constructor(private val state: FakeState, private v
      */
     public fun failTransport(code: StatusCode, times: Int = 1, method: String? = null) {
         plan.add(PlannedFailure(method, Status.fromCodeValue(code.value), times))
+    }
+
+    /**
+     * Answers the next calls with a message the client cannot read, as a broken or hostile member would.
+     *
+     * @param method the full name of the method that answers garbage, such as `etcdserverpb.KV/Range`.
+     * @param times how many calls get garbage, at least 1.
+     * @since 1.0.0
+     */
+    public fun corrupt(method: String, times: Int = 1) {
+        plan.add(PlannedFailure(method = method, status = Status.OK, remaining = times, kind = FaultKind.CORRUPT))
+    }
+
+    /**
+     * Never answers the next calls, so they run into their deadline.
+     *
+     * @param method the full name of the method that hangs.
+     * @param times how many calls hang, at least 1.
+     * @since 1.0.0
+     */
+    public fun hang(method: String, times: Int = 1) {
+        plan.add(PlannedFailure(method = method, status = Status.OK, remaining = times, kind = FaultKind.HANG))
+    }
+
+    /**
+     * Splits every watch response into fragments of the given number of events, as etcd does for large responses.
+     *
+     * @param events the events of one fragment, or `0` to stop fragmenting.
+     * @since 1.0.0
+     */
+    public fun fragmentWatches(events: Int) {
+        state.fragmentSize = events
+    }
+
+    /**
+     * Makes a watch that starts at a revision replay one revision before it, as a member that lags behind may, so
+     * clients prove that they drop the duplicates.
+     *
+     * @since 1.0.0
+     */
+    public fun replayEarlier() {
+        state.replayOffset = 1L
     }
 
     /**
@@ -105,6 +149,9 @@ public class Faults internal constructor(private val state: FakeState, private v
     public fun breakStreams() {
         state.streams.forEach { stream -> stream.closed(Status.UNAVAILABLE) }
         state.streams.clear()
+        val calls = state.keepAlives.toList()
+        state.keepAlives.clear()
+        calls.forEach { call -> call.close(Status.UNAVAILABLE, Metadata()) }
     }
 
     /**

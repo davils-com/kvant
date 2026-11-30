@@ -96,8 +96,8 @@ public class TestEtcd internal constructor(builder: TestEtcdBuilder) : AutoClose
      * [syncInterval] is given; everything else may be configured, credentials included.
      *
      * @param scope the scope of the background work of the client.
-     * @param syncInterval how often the client lists the members to update its endpoints, or `null` for never.
      * @param reached the members the client is given as its endpoints; every member unless others are given.
+     * @param syncInterval how often the client lists the members to update its endpoints, or `null` for never.
      * @param configure configures the client further.
      * @return the client, which the test closes.
      * @since 1.0.0
@@ -136,10 +136,9 @@ public class TestEtcd internal constructor(builder: TestEtcdBuilder) : AutoClose
     }
 
     private fun inProcessServer(member: FakeMember, services: List<ServerServiceDefinition>): Server {
-        val builder = InProcessServerBuilder
-            .forName(
-                channelName(Endpoint.parse(member.clientUrls.first())),
-            ).directExecutor()
+        val endpoint = Endpoint.parse(member.clientUrls.first())
+        val builder = InProcessServerBuilder.forName(channelName(endpoint))
+        builder.directExecutor()
         services.forEach(builder::addService)
         return builder.build().start()
     }
@@ -151,8 +150,11 @@ public class TestEtcd internal constructor(builder: TestEtcdBuilder) : AutoClose
         return Endpoint.of(scheme, host, Port(server.port))
     }
 
-    private fun inProcessChannel(endpoint: Endpoint): ManagedChannel =
-        InProcessChannelBuilder.forName(channelName(endpoint)).directExecutor().build()
+    private fun inProcessChannel(endpoint: Endpoint): ManagedChannel {
+        val builder = InProcessChannelBuilder.forName(channelName(endpoint))
+        builder.directExecutor()
+        return builder.build()
+    }
 
     private fun channelName(endpoint: Endpoint): String = "$name/${endpoint.authority}"
 

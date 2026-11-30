@@ -39,11 +39,57 @@ import kotlinx.io.bytestring.ByteString
 
 private const val SORT_DESCEND: Long = 2L
 
+private val ORDERS: Map<Long, (Version?, Message) -> Int> = mapOf(
+    CompareMessage.CompareTarget.VERSION to { version, compare ->
+        (version?.version ?: 0L).compareTo(compare.long(CompareMessage.VERSION))
+    },
+    CompareMessage.CompareTarget.CREATE to { version, compare ->
+        (version?.createRevision ?: 0L).compareTo(compare.long(CompareMessage.CREATE_REVISION))
+    },
+    CompareMessage.CompareTarget.MOD to { version, compare ->
+        (version?.modRevision ?: 0L).compareTo(compare.long(CompareMessage.MOD_REVISION))
+    },
+    CompareMessage.CompareTarget.LEASE to { version, compare ->
+        (version?.lease ?: 0L).compareTo(compare.long(CompareMessage.LEASE))
+    },
+)
+
+private val VALUE_ORDER: (Version?, Message) -> Int = { version, compare ->
+    Keys.compare(left = version?.value ?: ByteString(), right = compare.bytes(CompareMessage.VALUE))
+}
+
+private val RESULTS: Map<Long, (Int) -> Boolean> = mapOf(
+    CompareMessage.CompareResult.EQUAL to { order -> order == 0 },
+    CompareMessage.CompareResult.GREATER to { order -> order > 0 },
+    CompareMessage.CompareResult.LESS to { order -> order < 0 },
+)
+
+private val NOT_EQUAL: (Int) -> Boolean = { order -> order != 0 }
+
+private val SORTS: Map<Long, Comparator<Version>> = mapOf(
+    RangeRequestMessage.SortTarget.VERSION to compareBy(Version::version),
+    RangeRequestMessage.SortTarget.CREATE to compareBy(Version::createRevision),
+    RangeRequestMessage.SortTarget.MOD to compareBy(Version::modRevision),
+    RangeRequestMessage.SortTarget.VALUE to Comparator { left, right ->
+        Keys.compare(
+            left = left.value,
+            right = right.value,
+        )
+    },
+)
+
+private val KEY_SORT: Comparator<Version> = Comparator { left, right ->
+    Keys.compare(
+        left = left.key,
+        right = right.key,
+    )
+}
+
 internal class FakeKv(private val state: FakeState) {
     fun range(request: Message, caller: Caller, at: Long = 0L): Message {
         val key = request.bytes(RangeRequestMessage.KEY)
         val end = request.bytes(RangeRequestMessage.RANGE_END)
-        state.auth.check(caller, key, end, isWrite = false)
+        state.auth.check(caller = caller, key = key, end = end, isWrite = false)
         val revision = request.long(RangeRequestMessage.REVISION)
         checkRevision(revision)
         val matched = state.store.range(key, end, revision.takeIf { it > 0L } ?: at).filter { version ->
@@ -52,7 +98,8 @@ internal class FakeKv(private val state: FakeState) {
         val sorted = sorted(matched, request)
         val limit = request.long(RangeRequestMessage.LIMIT).takeIf { it > 0L } ?: Long.MAX_VALUE
         val isCountOnly = request.bool(RangeRequestMessage.COUNT_ONLY)
-        val shown = sorted.take(limit.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()).takeUnless { isCountOnly }.orEmpty()
+        val taken = sorted.take(limit.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+        val shown = taken.takeUnless { isCountOnly }.orEmpty()
         val isKeysOnly = request.bool(RangeRequestMessage.KEYS_ONLY)
         return message(RangeResponseMessage) {
             set(RangeResponseMessage.HEADER, state.header())
@@ -83,7 +130,7 @@ internal class FakeKv(private val state: FakeState) {
     fun txn(request: Message, caller: Caller): Message {
         val events = mutableListOf<FakeEvent>()
         var response: Message? = null
-        state.write { at -> response = txnAt(request, caller, at, events) }
+        state.write { at -> response = txnAt(request = request, caller = caller, at = at, events = events) }
         state.published(events)
         return checkNotNull(response)
     }
@@ -98,19 +145,24 @@ internal class FakeKv(private val state: FakeState) {
     private fun putAt(request: Message, caller: Caller, at: Long): FakeEvent {
         val key = request.bytes(PutRequestMessage.KEY)
         if (key.size == 0) throw FakeFailure.of(ServerError.EMPTY_KEY)
-        state.auth.check(caller, key, ByteString(), isWrite = true)
+        state.auth.check(caller = caller, key = key, end = ByteString(), isWrite = true)
         val previous = state.store.latest(key, at)
         val value = previous?.value.takeIf { request.bool(PutRequestMessage.IGNORE_VALUE) }
         val lease = previous?.lease.takeIf { request.bool(PutRequestMessage.IGNORE_LEASE) }
         val chosenLease = lease ?: request.long(PutRequestMessage.LEASE)
         state.leases.attach(chosenLease, key)
-        return state.store.put(key, value ?: request.bytes(PutRequestMessage.VALUE), chosenLease, at)
+        return state.store.put(
+            key = key,
+            value = value ?: request.bytes(PutRequestMessage.VALUE),
+            lease = chosenLease,
+            at = at,
+        )
     }
 
     private fun deleteAt(request: Message, caller: Caller, at: Long): List<FakeEvent> {
         val key = request.bytes(DeleteRangeRequestMessage.KEY)
         val end = request.bytes(DeleteRangeRequestMessage.RANGE_END)
-        state.auth.check(caller, key, end, isWrite = true)
+        state.auth.check(caller = caller, key = key, end = end, isWrite = true)
         val deleted = state.store.delete(key, end, at)
         deleted.forEach { event -> state.leases.detach(event.previous?.lease ?: 0L, event.current.key) }
         return deleted
@@ -119,8 +171,10 @@ internal class FakeKv(private val state: FakeState) {
     private fun txnAt(request: Message, caller: Caller, at: Long, events: MutableList<FakeEvent>): Message {
         val compares = request.messages(TxnRequestMessage.COMPARE)
         val isSucceeded = compares.all { compare -> passes(compare, at) }
-        val branch = if (isSucceeded) TxnRequestMessage.SUCCESS else TxnRequestMessage.FAILURE
-        val responses = request.messages(branch).map { operation -> operated(operation, caller, at, events) }
+        val branch = TxnRequestMessage.SUCCESS.takeIf { isSucceeded } ?: TxnRequestMessage.FAILURE
+        val responses = request.messages(branch).map { operation ->
+            operated(operation = operation, caller = caller, at = at, events = events)
+        }
         return message(TxnResponseMessage) {
             set(TxnResponseMessage.HEADER, state.header())
             set(TxnResponseMessage.SUCCEEDED, isSucceeded)
@@ -145,7 +199,9 @@ internal class FakeKv(private val state: FakeState) {
                 events += deleted
                 set(ResponseOpMessage.RESPONSE_DELETE_RANGE, deleteResponse(inner, deleted))
             }
-            txn?.let { inner -> set(ResponseOpMessage.RESPONSE_TXN, txnAt(inner, caller, at, events)) }
+            txn?.let { inner ->
+                set(ResponseOpMessage.RESPONSE_TXN, txnAt(request = inner, caller = caller, at = at, events = events))
+            }
         }
     }
 
@@ -159,29 +215,10 @@ internal class FakeKv(private val state: FakeState) {
     }
 
     private fun compared(compare: Message, version: Version?): Boolean {
-        val order = when (compare.long(CompareMessage.TARGET)) {
-            CompareMessage.CompareTarget.VERSION -> (version?.version ?: 0L).compareTo(
-                compare.long(CompareMessage.VERSION),
-            )
-
-            CompareMessage.CompareTarget.CREATE -> (version?.createRevision ?: 0L).compareTo(
-                compare.long(CompareMessage.CREATE_REVISION),
-            )
-
-            CompareMessage.CompareTarget.MOD -> (version?.modRevision ?: 0L).compareTo(
-                compare.long(CompareMessage.MOD_REVISION),
-            )
-
-            CompareMessage.CompareTarget.LEASE -> (version?.lease ?: 0L).compareTo(compare.long(CompareMessage.LEASE))
-
-            else -> Keys.compare(version?.value ?: ByteString(), compare.bytes(CompareMessage.VALUE))
-        }
-        return when (compare.long(CompareMessage.RESULT)) {
-            CompareMessage.CompareResult.EQUAL -> order == 0
-            CompareMessage.CompareResult.GREATER -> order > 0
-            CompareMessage.CompareResult.LESS -> order < 0
-            else -> order != 0
-        }
+        val ordered = ORDERS[compare.long(CompareMessage.TARGET)] ?: VALUE_ORDER
+        val order = ordered(version, compare)
+        val accepts = RESULTS[compare.long(CompareMessage.RESULT)] ?: NOT_EQUAL
+        return accepts(order)
     }
 
     private fun putResponse(request: Message, previous: Version?): Message = message(PutResponseMessage) {
@@ -195,10 +232,8 @@ internal class FakeKv(private val state: FakeState) {
     ) {
         set(DeleteRangeResponseMessage.HEADER, state.header())
         set(DeleteRangeResponseMessage.DELETED, deleted.size.toLong())
-        val previous = deleted
-            .mapNotNull(
-                FakeEvent::previous,
-            ).takeIf { request.bool(DeleteRangeRequestMessage.PREV_KV) }
+        val all = deleted.mapNotNull(FakeEvent::previous)
+        val previous = all.takeIf { request.bool(DeleteRangeRequestMessage.PREV_KV) }
         addMessages(DeleteRangeResponseMessage.PREV_KVS, previous.orEmpty().map { kv -> keyValueOf(kv) })
     }
 
@@ -210,21 +245,24 @@ internal class FakeKv(private val state: FakeState) {
     private fun within(version: Version, request: Message): Boolean {
         val mod = RangeRequestMessage.MIN_MOD_REVISION to RangeRequestMessage.MAX_MOD_REVISION
         val create = RangeRequestMessage.MIN_CREATE_REVISION to RangeRequestMessage.MAX_CREATE_REVISION
-        return bounded(version.modRevision, request.long(mod.first), request.long(mod.second)) &&
-            bounded(version.createRevision, request.long(create.first), request.long(create.second))
+        val isModWithin = bounded(
+            value = version.modRevision,
+            minimum = request.long(mod.first),
+            maximum = request.long(mod.second),
+        )
+        return isModWithin &&
+            bounded(
+                value = version.createRevision,
+                minimum = request.long(create.first),
+                maximum = request.long(create.second),
+            )
     }
 
     private fun bounded(value: Long, minimum: Long, maximum: Long): Boolean =
         (minimum == 0L || value >= minimum) && (maximum == 0L || value <= maximum)
 
     private fun sorted(versions: List<Version>, request: Message): List<Version> {
-        val comparator: Comparator<Version> = when (request.long(RangeRequestMessage.SORT_TARGET)) {
-            RangeRequestMessage.SortTarget.VERSION -> compareBy(Version::version)
-            RangeRequestMessage.SortTarget.CREATE -> compareBy(Version::createRevision)
-            RangeRequestMessage.SortTarget.MOD -> compareBy(Version::modRevision)
-            RangeRequestMessage.SortTarget.VALUE -> Comparator { left, right -> Keys.compare(left.value, right.value) }
-            else -> Comparator { left, right -> Keys.compare(left.key, right.key) }
-        }
+        val comparator = SORTS[request.long(RangeRequestMessage.SORT_TARGET)] ?: KEY_SORT
         val ordered = versions.sortedWith(comparator)
         if (request.long(RangeRequestMessage.SORT_ORDER) == SORT_DESCEND) return ordered.reversed()
         return ordered

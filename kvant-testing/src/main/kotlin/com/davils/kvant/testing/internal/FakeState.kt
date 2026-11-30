@@ -22,6 +22,8 @@ import com.davils.kore.core.annotation.DavilsInternal
 import com.davils.kore.core.concurrency.Guard
 import com.davils.kore.core.concurrency.guard
 import com.davils.kvant.core.protocol.Message
+import io.grpc.ServerCall
+import kotlinx.io.bytestring.ByteString
 import java.util.concurrent.CopyOnWriteArraySet
 import kotlin.time.TimeSource
 
@@ -33,6 +35,13 @@ internal class FakeState(val version: String, time: TimeSource, memberCount: Int
     val auth: FakeAuth = FakeAuth()
     val kv: FakeKv = FakeKv(this)
     val streams: MutableSet<FakeWatchStream> = CopyOnWriteArraySet()
+    val keepAlives: MutableSet<ServerCall<Message, Message>> = CopyOnWriteArraySet()
+
+    @Volatile
+    var fragmentSize: Int = 0
+
+    @Volatile
+    var replayOffset: Long = 0L
     val members: MutableList<FakeMember> = MutableList(memberCount) { index -> memberAt(index) }
     val alarms: MutableList<Pair<Long, Long>> = mutableListOf()
 
@@ -61,11 +70,7 @@ internal class FakeState(val version: String, time: TimeSource, memberCount: Int
         val events = mutableListOf<FakeEvent>()
         store.write { at ->
             lease.keys.forEach { key ->
-                events += store.delete(
-                    key,
-                    kotlinx.io.bytestring.ByteString(),
-                    at,
-                )
+                events += store.delete(key = key, end = ByteString(), at = at)
             }
         }
         published(events)

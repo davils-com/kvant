@@ -25,8 +25,7 @@ import com.davils.kvant.core.protocol.MessageCodec
 import com.davils.kvant.core.protocol.Rpc
 import com.davils.kvant.core.protocol.RpcKind
 import com.davils.kvant.core.protocol.message
-import com.davils.kvant.core.protocol.schema.AuthService
-import com.davils.kvant.core.protocol.schema.ClusterService
+import com.davils.kvant.core.protocol.schema.CompactionRequestMessage
 import com.davils.kvant.core.protocol.schema.KvService
 import com.davils.kvant.core.protocol.schema.LeaseKeepAliveRequestMessage
 import com.davils.kvant.core.protocol.schema.LeaseKeepAliveResponseMessage
@@ -96,13 +95,18 @@ internal class FakeServer(
         return builder.build()
     }
 
-    private fun refusal(rpc: Rpc, caller: Caller): Status? {
-        if (member.isDown) return DOWN
-        val planned = faults.next(rpc.fullName)
-        if (planned != null) return planned
+    private fun planned(rpc: Rpc, caller: Caller): PlannedFailure? {
+        if (member.isDown) return PlannedFailure(method = null, status = DOWN, remaining = 1)
         val isLeaderless = caller.isLeaderRequired && state.leader == 0L
-        return FakeFailure.of(ServerError.NO_LEADER).status.takeIf { isLeaderless }
+        val leaderless = PlannedFailure(
+            method = null,
+            status = FakeFailure.of(ServerError.NO_LEADER).status,
+            remaining = 1,
+        )
+        return faults.next(rpc.fullName) ?: leaderless.takeIf { isLeaderless }
     }
+
+    private fun refusal(rpc: Rpc, caller: Caller): Status? = planned(rpc, caller)?.status
 
     private fun callerOf(headers: Metadata): Caller = Caller(headers.get(TOKEN), headers.get(HAS_LEADER) == "true")
 
@@ -127,8 +131,8 @@ internal class FakeServer(
         }
 
         private fun answered(call: ServerCall<Message, Message>, caller: Caller, request: Message) {
-            val refused = refusal(rpc, caller)
-            if (refused != null) return call.close(refused, Metadata())
+            val planned = planned(rpc, caller)
+            if (planned != null) return failed(call, planned)
             val outcome = try {
                 state.locked {
                     state.expireLeases()
@@ -144,10 +148,15 @@ internal class FakeServer(
         }
     }
 
+    private fun failed(call: ServerCall<Message, Message>, planned: PlannedFailure) {
+        if (planned.kind == FaultKind.CORRUPT) return corrupted(call)
+        if (planned.kind == FaultKind.FAIL) call.close(planned.status, Metadata())
+    }
+
     private inner class WatchHandler : ServerCallHandler<Message, Message> {
         override fun startCall(call: ServerCall<Message, Message>, headers: Metadata): ServerCall.Listener<Message> {
             val caller = callerOf(headers)
-            val stream = FakeWatchStream(state, call, member.id)
+            val stream = FakeWatchStream(state = state, call = call, memberId = member.id, caller = caller)
             val refused = refusal(WatchService.WATCH, caller) ?: authFailure(caller)
             call.sendHeaders(Metadata())
             if (refused != null) {
@@ -176,6 +185,10 @@ internal class FakeServer(
     }
 
     private inner class KeepAliveHandler : ServerCallHandler<Message, Message> {
+        private fun closed(call: ServerCall<Message, Message>, status: Status) {
+            if (state.keepAlives.remove(call)) call.close(status, Metadata())
+        }
+
         override fun startCall(call: ServerCall<Message, Message>, headers: Metadata): ServerCall.Listener<Message> {
             val caller = callerOf(headers)
             val refused = refusal(LeaseService.LEASE_KEEP_ALIVE, caller) ?: authFailure(caller)
@@ -184,16 +197,21 @@ internal class FakeServer(
                 call.close(refused, Metadata())
                 return object : ServerCall.Listener<Message>() {}
             }
+            state.keepAlives += call
             call.request(1)
             return object : ServerCall.Listener<Message>() {
                 override fun onMessage(message: Message) {
-                    if (member.isDown) return call.close(DOWN, Metadata())
+                    if (member.isDown) return closed(call, DOWN)
                     call.sendMessage(renewed(message.long(LeaseKeepAliveRequestMessage.ID)))
                     call.request(1)
                 }
 
                 override fun onHalfClose() {
-                    call.close(Status.OK, Metadata())
+                    closed(call, Status.OK)
+                }
+
+                override fun onCancel() {
+                    state.keepAlives -= call
                 }
             }
         }
@@ -209,15 +227,16 @@ internal class FakeServer(
         }
     }
 
+    private fun corrupted(call: ServerCall<Message, Message>) {
+        call.sendHeaders(Metadata())
+        call.sendMessage(message(CompactionRequestMessage) { set(CompactionRequestMessage.REVISION, 1L) })
+        call.close(Status.OK, Metadata())
+    }
+
     private fun authFailure(caller: Caller): Status? = try {
         state.locked { state.auth.userOf(caller) }
         null
     } catch (failure: FakeFailure) {
         failure.status
-    }
-
-    init {
-        check(AuthService.AUTHENTICATE.kind == RpcKind.UNARY)
-        check(ClusterService.MEMBER_LIST.kind == RpcKind.UNARY)
     }
 }

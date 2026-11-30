@@ -35,15 +35,15 @@ internal class FakeStore {
     fun write(block: (Long) -> Unit): Long {
         pending = revision + 1
         block(pending)
-        val written = log.lastOrNull()?.revision == pending
-        if (written) revision = pending
+        val isWritten = log.lastOrNull()?.revision == pending
+        if (isWritten) revision = pending
         pending = 0L
         return revision
     }
 
     fun range(key: ByteString, end: ByteString, at: Long): List<Version> {
         val readAt = at.takeIf { it > 0L } ?: revision
-        val keys = history.keys.filter { candidate -> Keys.inRange(candidate, key, end) }
+        val keys = history.keys.filter { candidate -> Keys.inRange(key = candidate, start = key, end = end) }
         return keys.mapNotNull { candidate -> latest(candidate, readAt) }
     }
 
@@ -71,7 +71,15 @@ internal class FakeStore {
     fun delete(key: ByteString, end: ByteString, at: Long): List<FakeEvent> {
         val removed = range(key, end, at)
         return removed.map { previous ->
-            val tombstone = Version(previous.key, ByteString(), 0L, at, 0L, 0L, isTombstone = true)
+            val tombstone = Version(
+                key = previous.key,
+                value = ByteString(),
+                createRevision = 0L,
+                modRevision = at,
+                version = 0L,
+                lease = 0L,
+                isTombstone = true,
+            )
             recorded(tombstone, previous)
         }
     }
@@ -81,7 +89,7 @@ internal class FakeStore {
         log.removeAll { event -> event.revision < target }
         history.values.forEach { versions ->
             val keep = versions.indexOfLast { version -> version.modRevision <= target }
-            if (keep > 0) versions.subList(0, keep).clear()
+            if (keep > 0) versions.subList(fromIndex = 0, toIndex = keep).clear()
         }
     }
 

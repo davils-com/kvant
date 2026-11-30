@@ -148,9 +148,16 @@ internal class FakeAuth {
     fun check(caller: Caller, key: ByteString, end: ByteString, isWrite: Boolean) {
         val user = userOf(caller) ?: return
         if (ROOT in grants[user].orEmpty()) return
-        val wanted = if (isWrite) WRITE else READ
+        val wanted = WRITE.takeIf { isWrite } ?: READ
         val permissions = grants[user].orEmpty().flatMap { role -> roles[role].orEmpty() }
-        val isAllowed = permissions.any { permission -> covers(permission, key, end, wanted) }
+        val isAllowed = permissions.any { permission ->
+            covers(
+                permission = permission,
+                key = key,
+                end = end,
+                wanted = wanted,
+            )
+        }
         if (!isAllowed) throw FakeFailure.of(ServerError.PERMISSION_DENIED)
     }
 
@@ -164,16 +171,9 @@ internal class FakeAuth {
         val isTypeAllowed = type == wanted || type == 2L
         val start = permission.bytes(PermissionMessage.KEY)
         val limit = permission.bytes(PermissionMessage.RANGE_END)
-        val isStartCovered = Keys.inRange(key, start, limit) || key == start
-        val isEndCovered = end.size == 0 ||
-            (
-                limit.size > 0 &&
-                Keys.compare(
-                    end,
-                    limit,
-                ) <= 0
-            ) ||
-            limit == ByteString(byteArrayOf(0))
+        val isStartCovered = Keys.inRange(key = key, start = start, end = limit) || key == start
+        val isBelowLimit = limit.size > 0 && Keys.compare(left = end, right = limit) <= 0
+        val isEndCovered = end.size == 0 || isBelowLimit || limit == ByteString(byteArrayOf(0))
         return isTypeAllowed && isStartCovered && isEndCovered
     }
 

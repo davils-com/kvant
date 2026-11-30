@@ -34,11 +34,13 @@ import io.grpc.Status
 private const val PROGRESS_ID: Long = -1L
 private const val NO_PUT: Long = 0L
 private const val NO_DELETE: Long = 1L
+private const val ETCD_PREFIX: String = "etcdserver: "
 
 internal class FakeWatchStream(
     private val state: FakeState,
     private val call: ServerCall<Message, Message>,
     private val memberId: Long,
+    private val caller: Caller,
 ) {
     private val lock: Guard = guard()
     private val watchers: MutableMap<Long, FakeWatcher> = mutableMapOf()
@@ -48,7 +50,7 @@ internal class FakeWatchStream(
     fun received(request: Message) {
         request.child(WatchRequestMessage.CREATE_REQUEST)?.let(::created)
         request.child(WatchRequestMessage.CANCEL_REQUEST)?.let(::cancelled)
-        request.child(WatchRequestMessage.PROGRESS_REQUEST)?.let { sent(response(PROGRESS_ID, emptyList())) }
+        if (request.has(WatchRequestMessage.PROGRESS_REQUEST)) sent(response(PROGRESS_ID, emptyList()))
     }
 
     fun published(events: List<FakeEvent>) {
@@ -58,9 +60,8 @@ internal class FakeWatchStream(
 
     fun closed(status: Status) {
         lock.locked {
-            if (!isOpen) return@locked
+            if (isOpen) call.close(status, Metadata())
             isOpen = false
-            call.close(status, Metadata())
         }
     }
 
@@ -77,22 +78,27 @@ internal class FakeWatchStream(
             isPreviousReturned = create.bool(WatchCreateRequestMessage.PREV_KV),
         )
         val start = create.long(WatchCreateRequestMessage.START_REVISION)
-        state.locked {
-            val compacted = state.store.compactRevision
-            if (start in 1L until compacted) return@locked sent(canceled(id, compacted))
-            lock.locked {
-                lastId = maxOf(lastId, id)
-                watchers[id] = watcher
-            }
-            sent(
-                message(WatchResponseMessage) {
+        state.locked { opened(watcher, start) }
+    }
+
+    private fun opened(watcher: FakeWatcher, start: Long) {
+        val id = watcher.id
+        val compacted = state.store.compactRevision
+        val refused = refusalOf(watcher)
+        if (refused != null) return sent(canceled(id, compacted = 0L, reason = refused))
+        if (start in 1L until compacted) return sent(canceled(id, compacted, reason = ""))
+        lock.locked {
+            lastId = maxOf(a = lastId, b = id)
+            watchers[id] = watcher
+        }
+        sent(
+            message(WatchResponseMessage) {
                 set(WatchResponseMessage.HEADER, state.header(memberId))
                 set(WatchResponseMessage.WATCH_ID, id)
                 set(WatchResponseMessage.CREATED, true)
-            }
-            )
-            if (start > 0L) delivered(watcher, state.store.eventsSince(start))
-        }
+            },
+        )
+        if (start > 0L) delivered(watcher, state.store.eventsSince(start - state.replayOffset))
     }
 
     private fun cancelled(cancel: Message) {
@@ -100,29 +106,47 @@ internal class FakeWatchStream(
         val removed = lock.locked { watchers.remove(id) } ?: return
         sent(
             message(WatchResponseMessage) {
-            set(WatchResponseMessage.HEADER, state.header(memberId))
-            set(WatchResponseMessage.WATCH_ID, removed.id)
-            set(WatchResponseMessage.CANCELED, true)
-        }
+                set(WatchResponseMessage.HEADER, state.header(memberId))
+                set(WatchResponseMessage.WATCH_ID, removed.id)
+                set(WatchResponseMessage.CANCELED, true)
+            },
         )
     }
 
     private fun delivered(watcher: FakeWatcher, events: List<FakeEvent>) {
         val matching = events.filter(watcher::matches)
         if (matching.isEmpty()) return
-        sent(response(watcher.id, matching.map { event -> eventOf(event, watcher.isPreviousReturned) }))
+        val chunk = state.fragmentSize.takeIf { it > 0 } ?: matching.size
+        val chunks = matching.chunked(chunk)
+        chunks.forEachIndexed { index, part ->
+            val isFragment = index < chunks.lastIndex
+            sent(response(watcher.id, part.map { event -> eventOf(event, watcher.isPreviousReturned) }, isFragment))
+        }
     }
 
-    private fun canceled(id: Long, compacted: Long): Message = message(WatchResponseMessage) {
+    private fun canceled(id: Long, compacted: Long, reason: String): Message = message(WatchResponseMessage) {
         set(WatchResponseMessage.HEADER, state.header(memberId))
         set(WatchResponseMessage.WATCH_ID, id)
         set(WatchResponseMessage.CANCELED, true)
         set(WatchResponseMessage.COMPACT_REVISION, compacted)
+        set(WatchResponseMessage.CANCEL_REASON, reason)
     }
 
-    private fun response(id: Long, events: List<Message>): Message = message(WatchResponseMessage) {
+    private fun refusalOf(watcher: FakeWatcher): String? = try {
+        state.auth.check(caller = caller, key = watcher.key, end = watcher.end, isWrite = false)
+        null
+    } catch (failure: FakeFailure) {
+        failure.status.description
+            .orEmpty()
+            .removePrefix(ETCD_PREFIX)
+    }
+
+    private fun response(id: Long, events: List<Message>, isFragment: Boolean = false): Message = message(
+        WatchResponseMessage,
+    ) {
         set(WatchResponseMessage.HEADER, state.header(memberId))
         set(WatchResponseMessage.WATCH_ID, id)
+        set(WatchResponseMessage.FRAGMENT, isFragment)
         addMessages(WatchResponseMessage.EVENTS, events)
     }
 

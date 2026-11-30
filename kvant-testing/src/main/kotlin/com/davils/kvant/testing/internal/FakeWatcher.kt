@@ -27,7 +27,10 @@ internal class FakeWatcher(
     val isPreviousReturned: Boolean,
 ) {
     fun matches(event: FakeEvent): Boolean {
-        val isIgnored = (event.current.isTombstone && isDeleteIgnored) || (!event.current.isTombstone && isPutIgnored)
-        return !isIgnored && Keys.inRange(event.current.key, key, end)
+        val current = event.current
+        val isDeleteSkipped = current.isTombstone && isDeleteIgnored
+        val isPutSkipped = !current.isTombstone && isPutIgnored
+        val isIgnored = isDeleteSkipped || isPutSkipped
+        return !isIgnored && Keys.inRange(key = current.key, start = key, end = end)
     }
 }
