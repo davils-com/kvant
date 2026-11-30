@@ -33,6 +33,12 @@ internal val TXN_CASES: List<ConformanceCase> = listOf(
         expectEqual(actual = last.isSucceeded, expected = true, what = "the success without conditions")
         expectEqual(actual = last.results.size, expected = 0, what = "the results of an empty success branch")
     },
+    ConformanceCase("a transaction reports the revision of its writes") {
+        val result = kv.txn { then { put(key = key("x"), value = value("1")) } }
+        expectEqual(actual = result.header.revision, expected = only("x").modRevision, what = "the revision of the txn")
+        val read = kv.txn { then { get(key("x")) } }
+        expectEqual(actual = read.header.revision, expected = result.header.revision, what = "the revision of a read")
+    },
     ConformanceCase("conditions compare values, revisions and leases") {
         val revision = write("v" to "1")
         val held = kv.txn {

@@ -142,7 +142,12 @@ internal class FakeKv(private val state: FakeState) {
         val responses = mutableListOf<Message>()
         state.write { at -> responses += txnAt(request = request, caller = caller, at = at, events = events) }
         state.published(events)
-        return responses.single()
+        val answered = responses.single()
+        return message(TxnResponseMessage) {
+            set(TxnResponseMessage.HEADER, state.header())
+            set(TxnResponseMessage.SUCCEEDED, answered.bool(TxnResponseMessage.SUCCEEDED))
+            addMessages(TxnResponseMessage.RESPONSES, answered.messages(TxnResponseMessage.RESPONSES))
+        }
     }
 
     fun compact(request: Message): Message {
