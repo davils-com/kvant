@@ -1,0 +1,7 @@
+public final class com/davils/kvant/shutdown/EtcdShutdownsKt {
+	public static final fun etcdClient (Lcom/davils/knot/shutdown/ShutdownPlanBuilder;Lcom/davils/kvant/core/EtcdClient;Ljava/lang/String;)V
+	public static synthetic fun etcdClient$default (Lcom/davils/knot/shutdown/ShutdownPlanBuilder;Lcom/davils/kvant/core/EtcdClient;Ljava/lang/String;ILjava/lang/Object;)V
+	public static final fun session (Lcom/davils/knot/shutdown/ShutdownPlanBuilder;Lcom/davils/kvant/concurrency/Session;Ljava/lang/String;)V
+	public static synthetic fun session$default (Lcom/davils/knot/shutdown/ShutdownPlanBuilder;Lcom/davils/kvant/concurrency/Session;Ljava/lang/String;ILjava/lang/Object;)V
+}
+

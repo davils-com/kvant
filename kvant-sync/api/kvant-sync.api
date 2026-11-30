@@ -1,0 +1,79 @@
+public final class com/davils/kvant/sync/MirrorBuilder : com/davils/kore/core/dsl/ValidatingBuilder {
+	public synthetic fun assemble ()Lcom/davils/kore/core/validation/Validatable;
+	protected fun assemble ()Lcom/davils/kvant/sync/MirrorSettings;
+	public final fun getPageSize ()I
+	public final fun getRevision ()J
+	protected fun getSubject ()Ljava/lang/String;
+	public final fun isPreviousReturned ()Z
+	public final fun setPageSize (I)V
+	public final fun setPreviousReturned (Z)V
+	public final fun setRevision (J)V
+}
+
+public abstract interface com/davils/kvant/sync/MirrorEvent {
+}
+
+public final class com/davils/kvant/sync/MirrorEvent$Changed : com/davils/kvant/sync/MirrorEvent {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEvent ()Lcom/davils/kvant/core/watch/WatchEvent;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/sync/MirrorEvent$Loaded : com/davils/kvant/sync/MirrorEvent {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getKv ()Lcom/davils/kvant/core/kv/KeyValue;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/sync/MirrorEvent$Synced : com/davils/kvant/sync/MirrorEvent {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getRevision ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/sync/MirrorSettings : com/davils/kore/core/validation/Validatable {
+	public final fun getPageSize ()I
+	public final fun getRevision ()J
+	public final fun isPreviousReturned ()Z
+	public fun toString ()Ljava/lang/String;
+	public fun validate (Lcom/davils/kore/core/validation/ValidationScope;)V
+}
+
+public final class com/davils/kvant/sync/MirrorsKt {
+	public static final fun mirror (Lcom/davils/kvant/core/namespace/Namespace;Lkotlinx/io/bytestring/ByteString;Lkotlin/jvm/functions/Function1;)Lkotlinx/coroutines/flow/Flow;
+	public static synthetic fun mirror$default (Lcom/davils/kvant/core/namespace/Namespace;Lkotlinx/io/bytestring/ByteString;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lkotlinx/coroutines/flow/Flow;
+}
+
+public final class com/davils/kvant/sync/OrderViolationException : java/lang/RuntimeException {
+	public final fun getAnswered ()J
+	public final fun getSeen ()J
+}
+
+public final class com/davils/kvant/sync/OrderingBuilder : com/davils/kore/core/dsl/ValidatingBuilder {
+	public static final field Companion Lcom/davils/kvant/sync/OrderingBuilder$Companion;
+	public static final field DEFAULT_MAX_ATTEMPTS I
+	public static final field MAX_ATTEMPTS I
+	public synthetic fun assemble ()Lcom/davils/kore/core/validation/Validatable;
+	protected fun assemble ()Lcom/davils/kvant/sync/OrderingSettings;
+	public final fun getMaxAttempts ()I
+	protected fun getSubject ()Ljava/lang/String;
+	public final fun setMaxAttempts (I)V
+}
+
+public final class com/davils/kvant/sync/OrderingBuilder$Companion {
+}
+
+public final class com/davils/kvant/sync/OrderingKt {
+	public static final fun ordered (Lcom/davils/kvant/core/kv/KeyValueStore;Lkotlin/jvm/functions/Function1;)Lcom/davils/kvant/core/kv/KeyValueStore;
+	public static synthetic fun ordered$default (Lcom/davils/kvant/core/kv/KeyValueStore;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/davils/kvant/core/kv/KeyValueStore;
+}
+
+public final class com/davils/kvant/sync/OrderingSettings : com/davils/kore/core/validation/Validatable {
+	public final fun getMaxAttempts ()I
+	public fun toString ()Ljava/lang/String;
+	public fun validate (Lcom/davils/kore/core/validation/ValidationScope;)V
+}
+
