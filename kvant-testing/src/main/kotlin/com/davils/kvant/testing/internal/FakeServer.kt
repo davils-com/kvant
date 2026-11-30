@@ -157,7 +157,7 @@ internal class FakeServer(
         override fun startCall(call: ServerCall<Message, Message>, headers: Metadata): ServerCall.Listener<Message> {
             val caller = callerOf(headers)
             val stream = FakeWatchStream(state = state, call = call, memberId = member.id, caller = caller)
-            val refused = refusal(WatchService.WATCH, caller) ?: authFailure(caller)
+            val refused = refusal(WatchService.WATCH, caller)
             call.sendHeaders(Metadata())
             if (refused != null) {
                 call.close(refused, Metadata())

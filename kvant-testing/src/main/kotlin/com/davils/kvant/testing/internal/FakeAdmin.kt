@@ -81,7 +81,7 @@ internal class FakeAdmin(private val state: FakeState, private val member: FakeM
             ClusterService.MEMBER_REMOVE to { request, caller -> removed(request, caller) },
             ClusterService.MEMBER_UPDATE to { request, caller -> updated(request, caller) },
             ClusterService.MEMBER_PROMOTE to { request, caller -> promoted(request, caller) },
-            MaintenanceService.STATUS to { _, _ -> status() },
+            MaintenanceService.STATUS to { _, caller -> status(caller) },
             MaintenanceService.ALARM to { request, _ -> alarmed(request) },
             MaintenanceService.DEFRAGMENT to { _, caller -> defragmented(caller) },
             MaintenanceService.HASH_KV to { request, _ -> hashed(request) },
@@ -218,7 +218,12 @@ internal class FakeAdmin(private val state: FakeState, private val member: FakeM
         )
     }
 
-    private fun status(): Message = message(StatusResponseMessage) {
+    private fun status(caller: Caller): Message {
+        state.auth.userOf(caller)
+        return statusResponse()
+    }
+
+    private fun statusResponse(): Message = message(StatusResponseMessage) {
         set(StatusResponseMessage.HEADER, state.header(member.id))
         set(StatusResponseMessage.VERSION, state.version)
         set(StatusResponseMessage.DB_SIZE, state.store.revision * SNAPSHOT_CHUNK)

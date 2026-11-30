@@ -33,6 +33,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.io.bytestring.ByteString
 import kotlinx.io.bytestring.decodeToString
 import kotlinx.io.bytestring.encodeToByteString
+import java.util.Objects
 import kotlin.time.Duration.Companion.seconds
 
 private const val REVISION_KEY: String = "revision"
@@ -116,4 +117,4 @@ internal suspend fun expectServerError(expected: ServerError, block: suspend () 
     expectEqual(actual = (failure as? EtcdFailure.Server)?.error, expected = expected, what = "the error of etcd")
 }
 
-private fun shown(value: Any?): String = (value as? ByteString)?.decodeToString() ?: value?.toString() ?: "null"
+private fun shown(value: Any?): String = (value as? ByteString)?.decodeToString() ?: Objects.toString(value)

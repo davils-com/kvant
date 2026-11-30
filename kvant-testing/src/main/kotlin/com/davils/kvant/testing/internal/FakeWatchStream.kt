@@ -34,7 +34,7 @@ import io.grpc.Status
 private const val PROGRESS_ID: Long = -1L
 private const val NO_PUT: Long = 0L
 private const val NO_DELETE: Long = 1L
-private const val ETCD_PREFIX: String = "etcdserver: "
+private const val REFUSED_ID: Long = -1L
 
 internal class FakeWatchStream(
     private val state: FakeState,
@@ -84,7 +84,7 @@ internal class FakeWatchStream(
         val id = watcher.id
         val compacted = state.store.compactRevision
         val refused = refusalOf(watcher)
-        if (refused != null) return sent(canceled(id, compacted = 0L, reason = refused))
+        if (refused != null) return sent(refusedCreation(refused))
         if (start in 1L until compacted) return sent(canceled(id, compacted, reason = ""))
         lock.locked { watchers[id] = watcher }
         sent(
@@ -128,11 +128,22 @@ internal class FakeWatchStream(
         set(WatchResponseMessage.CANCEL_REASON, reason)
     }
 
+    private fun refusedCreation(reason: String): Message = message(WatchResponseMessage) {
+        set(WatchResponseMessage.HEADER, state.header(memberId))
+        set(WatchResponseMessage.WATCH_ID, REFUSED_ID)
+        set(WatchResponseMessage.CREATED, true)
+        set(WatchResponseMessage.CANCELED, true)
+        set(WatchResponseMessage.CANCEL_REASON, reason)
+    }
+
     private fun refusalOf(watcher: FakeWatcher): String? = try {
         state.auth.check(caller = caller, key = watcher.key, end = watcher.end, isWrite = false)
         null
     } catch (failure: FakeFailure) {
-        failure.reason.removePrefix(ETCD_PREFIX)
+        val words = failure.status.code.name
+            .split('_')
+        val code = words.joinToString(separator = "") { word -> word.take(1) + word.drop(1).lowercase() }
+        "rpc error: code = $code desc = ${failure.reason}"
     }
 
     private fun response(id: Long, events: List<Message>, isFragment: Boolean = false): Message = message(
