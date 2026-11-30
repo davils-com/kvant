@@ -19,6 +19,8 @@ package com.davils.kvant.core.internal.client
 import com.davils.kvant.core.security.Authentication
 
 internal interface TokenProvider {
+    val isRenewable: Boolean
+
     suspend fun current(): String?
 
     fun invalidate(token: String)

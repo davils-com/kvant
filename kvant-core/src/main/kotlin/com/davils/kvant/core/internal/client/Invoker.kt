@@ -62,13 +62,15 @@ internal class Invoker(private val parts: InvokerParts) {
         parts.reporter,
     )
 
+    val callTimeout: Duration get() = parts.callTimeout
+
     suspend fun unary(call: UnaryCall): Message {
         val bytes = encoded(call.request)
         val started = TimeSource.Monotonic.markNow()
         val span = parts.reporter.tracer.start(call.rpc.fullName, SpanKind.Client)
         val deadline = Deadline.after(parts.callTimeout)
         try {
-            val response = guarded {
+            val response = guarded(isBulkheaded = call.isGated) {
                 retried { attempt ->
                     attemptOnce(
                         call = call,
@@ -96,16 +98,27 @@ internal class Invoker(private val parts: InvokerParts) {
         val bytes = encoded(request)
         val attempt = acquired(endpoint, parts.connectTimeout)
         val token = tokenFor(attempt)
-        val options = CallOptions.DEFAULT
-        val responses = serverStreamCall(
-            channel = attempt.node.channel,
-            method = parts.descriptors.of(rpc),
-            request = bytes,
-            options = options,
-            headers = headers(token),
-        )
-        emitAll(responses.catch { failure -> throw streamFailure(failure, attempt) })
-        attempt.succeeded()
+        var isSettled = false
+        try {
+            val responses = serverStreamCall(
+                channel = attempt.node.channel,
+                method = parts.descriptors.of(rpc),
+                request = bytes,
+                options = CallOptions.DEFAULT,
+                headers = headers(token),
+            )
+            emitAll(
+                responses.catch { failure ->
+                    if (failure !is StatusException) throw failure
+                    isSettled = true
+                    throw streamFailure(failure, attempt)
+                },
+            )
+            isSettled = true
+            attempt.succeeded()
+        } finally {
+            if (!isSettled) attempt.released()
+        }
     }
 
     suspend fun duplex(rpc: Rpc, endpoint: Endpoint?): Opened {
@@ -118,7 +131,7 @@ internal class Invoker(private val parts: InvokerParts) {
             headers = headers(token),
         )
         attempt.succeeded()
-        return Opened(attempt.node.endpoint, stream)
+        return Opened(attempt.node.endpoint, stream, token)
     }
 
     fun encoded(message: Message): ByteArray {
@@ -130,17 +143,22 @@ internal class Invoker(private val parts: InvokerParts) {
         return bytes
     }
 
-    suspend fun closedFailure(closed: StreamEvent.Closed): EtcdException? {
+    fun closedFailure(closed: StreamEvent.Closed, token: String?): EtcdException? {
         val verdict = verdictOf(closed.status, isWrite = false)
-        if (verdict.isTokenStale) tokens.current()?.let(tokens::invalidate)
-        if (!isFinal(verdict.failure)) return null
+        if (verdict.isTokenStale && token != null) tokens.invalidate(token)
+        if (!isGivenUp(verdict.failure)) return null
         return EtcdException(verdict.failure, closed.status.asException(closed.trailers))
     }
 
-    fun streamFailure(failure: Throwable, attempt: Attempt?): Throwable {
-        if (failure !is StatusException) return failure
+    fun isGivenUp(failure: EtcdFailure): Boolean {
+        val error = (failure as? EtcdFailure.Server)?.error
+        val isUnrenewable = error != null && isStaleToken(error) && !tokens.isRenewable
+        return isFinal(failure) || isUnrenewable
+    }
+
+    fun streamFailure(failure: StatusException, attempt: Attempt?): Throwable {
         val verdict = verdictOf(failure.status, isWrite = false)
-        if (verdict.failure is EtcdFailure.Transport) attempt?.failed(failure)
+        attempt?.settled(isFault = verdict.failure is EtcdFailure.Transport, cause = failure)
         return EtcdException(verdict.failure, failure)
     }
 
@@ -149,8 +167,7 @@ internal class Invoker(private val parts: InvokerParts) {
         val attempt = parts.pool.acquire(call.endpoint, deadline.within(parts.connectTimeout), call.isGated)
             ?: throw RetryableAttempt(EtcdFailure.Unreachable, null)
         val token = tokenOf(call, attempt)
-        val remaining = deadline.remaining.inWholeMilliseconds
-        val options = CallOptions.DEFAULT.withDeadlineAfter(remaining, TimeUnit.MILLISECONDS)
+        val options = optionsWithin(deadline, attempt)
         var isSettled = false
         try {
             val response = unaryCall(
@@ -169,6 +186,15 @@ internal class Invoker(private val parts: InvokerParts) {
         } finally {
             if (!isSettled) attempt.released()
         }
+    }
+
+    private fun optionsWithin(deadline: Deadline, attempt: Attempt): CallOptions {
+        val remaining = deadline.remaining.inWholeMilliseconds
+        if (remaining <= 0L) {
+            attempt.released()
+            throw EtcdException(EtcdFailure.DeadlineExceeded)
+        }
+        return CallOptions.DEFAULT.withDeadlineAfter(remaining, TimeUnit.MILLISECONDS)
     }
 
     private fun checkUsable(deadline: Deadline) {
@@ -222,8 +248,8 @@ internal class Invoker(private val parts: InvokerParts) {
         return parts.pool.acquire(endpoint, timeout) ?: throw EtcdException(EtcdFailure.Unreachable)
     }
 
-    private suspend fun <T> guarded(block: suspend () -> T): T {
-        val bulkhead = parts.bulkhead ?: return block()
+    private suspend fun <T> guarded(isBulkheaded: Boolean, block: suspend () -> T): T {
+        val bulkhead = parts.bulkhead?.takeIf { isBulkheaded } ?: return block()
         return try {
             bulkhead.execute(block)
         } catch (full: BulkheadFullException) {

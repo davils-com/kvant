@@ -141,12 +141,15 @@ internal class EndpointPool(private val settings: PoolSettings) {
         Node(endpoint = endpoint, channel = settings.opener(endpoint), breaker = settings.breaker())
 
     private companion object {
+        val CHANGING: Set<ConnectivityState> = setOf(ConnectivityState.CONNECTING, ConnectivityState.TRANSIENT_FAILURE)
+
         suspend fun awaitChange(nodes: List<Node>) {
-            if (nodes.isEmpty()) return delay(POLL)
+            val connecting = nodes.filter { node -> node.state(isConnecting = false) in CHANGING }
+            if (connecting.isEmpty()) return delay(POLL)
             withTimeoutOrNull(POLL) {
                 suspendCancellableCoroutine { continuation ->
                     val fired = AtomicBoolean(false)
-                    nodes.forEach { node ->
+                    connecting.forEach { node ->
                         node.channel.notifyWhenStateChanged(node.state(isConnecting = false)) {
                             if (fired.compareAndSet(expectedValue = false, newValue = true)) continuation.resume(Unit)
                         }

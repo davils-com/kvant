@@ -19,6 +19,8 @@ package com.davils.kvant.core.internal.client
 import com.davils.krypt.core.SecretText
 
 internal class StaticToken(private val token: SecretText) : TokenProvider {
+    override val isRenewable: Boolean = false
+
     override suspend fun current(): String = token.reveal(::String)
 
     override fun invalidate(token: String) = Unit

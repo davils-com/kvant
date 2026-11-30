@@ -40,7 +40,6 @@ import com.davils.kvant.core.protocol.schema.WatchRequestMessage
 import com.davils.kvant.core.protocol.schema.WatchResponseMessage
 import com.davils.kvant.core.protocol.schema.WatchService
 import com.davils.kvant.core.telemetry.ClientEvent
-import com.davils.kvant.core.watch.WatchEvent
 import com.davils.kvant.core.watch.WatchResponse
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -69,6 +68,8 @@ internal class WatchStream(
     private val subscriptions: MutableMap<Long, Subscription> = mutableMapOf()
     private var lastId: Long = 0L
     private var current: Duplex? = null
+    private var currentToken: String? = null
+    private val creating: ArrayDeque<Long> = ArrayDeque()
     private var job: Job? = null
 
     suspend fun add(subscription: Subscription) {
@@ -78,8 +79,12 @@ internal class WatchStream(
             }
             lastId += 1
             subscription.id = lastId
+            val create = encodedOrNull(createOf(subscription)) ?: return@withLock subscription.outbox.close(tooLarge())
             subscriptions[lastId] = subscription
-            current?.send(invoker.encoded(createOf(subscription)))
+            current?.let { stream ->
+                stream.send(create)
+                creating.addLast(lastId)
+            }
             if (job?.isActive != true) job = scope.launch { streaming() }
         }
     }
@@ -109,29 +114,38 @@ internal class WatchStream(
             val opened = try {
                 invoker.duplex(WatchService.WATCH, endpoint = null)
             } catch (refused: EtcdException) {
-                if (isFinal(refused.failure)) failAll(refused)
+                if (invoker.isGivenUp(refused.failure)) failAll(refused)
                 null
             }
-            if (opened != null) followed(opened)
+            if (opened != null) brokenOrNull(opened)?.let { broken -> failAll(broken) }
             delay(REOPEN_DELAY)
         }
+    }
+
+    private suspend fun brokenOrNull(opened: Opened): EtcdException? = try {
+        followed(opened)
+        null
+    } catch (broken: EtcdException) {
+        broken
     }
 
     private suspend fun followed(opened: Opened) {
         val stream = opened.stream
         try {
-            resumed(stream)
+            resumed(stream, opened.token)
             stream.request(1)
-            judged(read(stream))
+            judged(read(stream), opened.token)
         } finally {
             withContext(NonCancellable) { lock.withLock { current = null } }
             stream.cancel()
         }
     }
 
-    private suspend fun resumed(stream: Duplex) {
+    private suspend fun resumed(stream: Duplex, token: String?) {
         lock.withLock {
             current = stream
+            currentToken = token
+            creating.clear()
             subscriptions.values.forEach { subscription ->
                 if (subscription.isCreated) {
                     reporter.publish { ClientEvent.WatchResumed(reporter.client, subscription.next) }
@@ -139,6 +153,7 @@ internal class WatchStream(
                 subscription.isCreated = false
                 subscription.pending.clear()
                 stream.send(invoker.encoded(createOf(subscription)))
+                creating.addLast(subscription.id)
             }
         }
     }
@@ -153,8 +168,8 @@ internal class WatchStream(
         return event as StreamEvent.Closed
     }
 
-    private suspend fun judged(closed: StreamEvent.Closed) {
-        invoker.closedFailure(closed)?.let { failure -> failAll(failure) }
+    private suspend fun judged(closed: StreamEvent.Closed, token: String?) {
+        invoker.closedFailure(closed, token)?.let { failure -> failAll(failure) }
     }
 
     private suspend fun dispatched(response: Message) {
@@ -171,14 +186,28 @@ internal class WatchStream(
         val isCreated = response.bool(WatchResponseMessage.CREATED)
         if (isCanceled) return canceled(subscription, response)
         if (isCreated) return created(subscription, header.revision)
-        assembled(
-            subscription,
-            response,
-        )?.let { events -> delivered(subscription, WatchResponse(header, events), header.revision) }
+        received(subscription, response, header)
+    }
+
+    private suspend fun received(subscription: Subscription, response: Message, header: ResponseHeader) {
+        val incoming = response.messages(WatchResponseMessage.EVENTS)
+        if (subscription.pending.size + incoming.size > limits.maxFragmentEvents) return overflowed(subscription)
+        subscription.pending += incoming
+        if (response.bool(WatchResponseMessage.FRAGMENT)) return
+        val events = subscription.pending.map(subscription.space::eventOf)
+        subscription.pending.clear()
+        delivered(subscription, WatchResponse(header, events), header.revision)
+    }
+
+    private suspend fun overflowed(subscription: Subscription) {
+        subscription.pending.clear()
+        subscription.outbox.close(EtcdException(EtcdFailure.Malformed))
+        remove(subscription)
     }
 
     private suspend fun created(subscription: Subscription, revision: Long) {
         lock.withLock {
+            creating.remove(subscription.id)
             subscription.isCreated = true
             if (subscription.next == 0L) subscription.next = revision + 1
         }
@@ -187,34 +216,32 @@ internal class WatchStream(
     private suspend fun canceled(subscription: Subscription, response: Message) {
         val compactRevision = response.long(WatchResponseMessage.COMPACT_REVISION)
         val reason = reasonOf(response.string(WatchResponseMessage.CANCEL_REASON))
-        if (isStaleToken(reason)) return renewed()
+        if (isStaleToken(reason) && invoker.tokens.isRenewable) return renewed()
         val failure = EtcdFailure.Compacted(compactRevision).takeIf { compactRevision > 0L }
             ?: EtcdFailure.Server(reason, StatusCode.CANCELLED)
-        lock.withLock { subscriptions.remove(subscription.id) }
+        lock.withLock {
+            subscriptions.remove(subscription.id)
+            creating.remove(subscription.id)
+        }
         subscription.outbox.close(EtcdException(failure))
     }
 
     private suspend fun refusedCreation(response: Message) {
-        val waiting = lock.withLock {
-            val uncreated = subscriptions.values.filterNot(Subscription::isCreated)
-            uncreated.minByOrNull(Subscription::id)
-        }
-        waiting?.let { subscription -> canceled(subscription, response) }
+        val refused = lock.withLock { creating.removeFirstOrNull()?.let(subscriptions::get) }
+        refused?.let { subscription -> canceled(subscription, response) }
     }
 
     private suspend fun renewed() {
-        invoker.tokens.current()?.let(invoker.tokens::invalidate)
-        lock.withLock { current?.cancel() }
+        lock.withLock {
+            currentToken?.let(invoker.tokens::invalidate)
+            current?.cancel()
+        }
     }
 
-    private fun assembled(subscription: Subscription, response: Message): List<WatchEvent>? {
-        subscription.pending += response.messages(WatchResponseMessage.EVENTS)
-        val isOverflowing = subscription.pending.size > limits.maxFragmentEvents
-        if (isOverflowing) subscription.outbox.close(EtcdException(EtcdFailure.Malformed))
-        if (isOverflowing || response.bool(WatchResponseMessage.FRAGMENT)) return null
-        val events = subscription.pending.map(subscription.space::eventOf)
-        subscription.pending.clear()
-        return events
+    private fun encodedOrNull(request: Message): ByteArray? = try {
+        invoker.encoded(request)
+    } catch (expectedTooLarge: EtcdException) {
+        null
     }
 
     private suspend fun delivered(subscription: Subscription, response: WatchResponse, revision: Long) {
@@ -267,6 +294,8 @@ internal class WatchStream(
         }
 
         fun refused(code: ViolationCode): EtcdException = EtcdException(EtcdFailure.Refused(code))
+
+        fun tooLarge(): EtcdException = refused(ClientViolationCodes.REQUEST_TOO_LARGE)
 
         fun reasonOf(reason: String): ServerError {
             val text = reason.substringAfterLast(DESCRIPTION)

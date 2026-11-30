@@ -42,6 +42,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -60,12 +61,16 @@ internal class LeaseKeeper(
     private val kept: MutableMap<Long, KeptLease> = mutableMapOf()
     private var pump: Job? = null
 
+    private val open: MutableSet<Channel<Duration>> = ConcurrentHashMap.newKeySet()
+
     fun keepAlive(id: Long): Flow<Duration> = flow {
         val updates = Channel<Duration>(Channel.CONFLATED)
+        open += updates
         register(id, updates)
         try {
             while (true) emit(updates.receive())
         } finally {
+            open -= updates
             withContext(NonCancellable) { unregister(id, updates) }
         }
     }
@@ -90,7 +95,7 @@ internal class LeaseKeeper(
             val opened = try {
                 invoker.duplex(LeaseService.LEASE_KEEP_ALIVE, endpoint = null)
             } catch (refused: EtcdException) {
-                if (isFinal(refused.failure)) failAll(refused)
+                if (invoker.isGivenUp(refused.failure)) failAll(refused)
                 null
             }
             if (opened != null) renewing(opened)
@@ -124,7 +129,7 @@ internal class LeaseKeeper(
             opened.stream.request(1)
             event = opened.stream.inbox.receive()
         }
-        invoker.closedFailure(event as StreamEvent.Closed)?.let { failure -> failAll(failure) }
+        invoker.closedFailure(event as StreamEvent.Closed, opened.token)?.let { failure -> failAll(failure) }
     }
 
     private suspend fun renewed(response: Message) {
@@ -155,6 +160,10 @@ internal class LeaseKeeper(
         val failure = EtcdException(EtcdFailure.Server(ServerError.LEASE_NOT_FOUND, StatusCode.NOT_FOUND))
         lease.subscribers.forEach { subscriber -> subscriber.close(failure) }
         reporter.publish { ClientEvent.LeaseLost(reporter.client, lease.id) }
+    }
+
+    fun closeAll(failure: EtcdException) {
+        open.forEach { updates -> updates.close(failure) }
     }
 
     private suspend fun failAll(failure: EtcdException) {

@@ -17,6 +17,8 @@
 package com.davils.kvant.core.internal.client
 
 internal object NoToken : TokenProvider {
+    override val isRenewable: Boolean = true
+
     override suspend fun current(): String? = null
 
     override fun invalidate(token: String) = Unit

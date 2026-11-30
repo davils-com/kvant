@@ -36,14 +36,17 @@ internal class WatchHub(
 ) {
     private val shared: WatchStream = created()
     private val isolated: MutableSet<WatchStream> = ConcurrentHashMap.newKeySet()
+    private val open: MutableSet<Subscription> = ConcurrentHashMap.newKeySet()
 
     fun watch(space: KeySpace, spec: WatchSpec): Flow<WatchResponse> = flow {
         val subscription = Subscription(spec, space, limits.watchBuffer)
         val stream = streamFor(spec)
-        stream.add(subscription)
+        open += subscription
         try {
+            stream.add(subscription)
             while (true) emit(subscription.outbox.receive())
         } finally {
+            open -= subscription
             withContext(NonCancellable) {
                 stream.remove(subscription)
                 isolated -= stream
@@ -53,6 +56,10 @@ internal class WatchHub(
 
     suspend fun requestProgress() {
         (isolated + shared).forEach { stream -> stream.requestProgress() }
+    }
+
+    fun closeAll(failure: EtcdException) {
+        open.forEach { subscription -> subscription.outbox.close(failure) }
     }
 
     suspend fun failAll(failure: EtcdException) {

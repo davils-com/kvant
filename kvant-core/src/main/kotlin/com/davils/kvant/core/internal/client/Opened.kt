@@ -19,4 +19,4 @@ package com.davils.kvant.core.internal.client
 import com.davils.kvant.core.endpoint.Endpoint
 import com.davils.kvant.core.internal.grpc.Duplex
 
-internal class Opened(val endpoint: Endpoint, val stream: Duplex)
+internal class Opened(val endpoint: Endpoint, val stream: Duplex, val token: String?)

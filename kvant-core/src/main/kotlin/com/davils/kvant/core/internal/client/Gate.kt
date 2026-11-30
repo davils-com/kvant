@@ -22,6 +22,7 @@ import com.davils.kore.core.annotation.DavilsInternal
 import com.davils.kore.core.version.SemanticVersion
 import com.davils.kvant.core.ClientViolationCodes
 import com.davils.kvant.core.config.VersionPolicy
+import com.davils.kvant.core.failure.EtcdException
 import com.davils.kvant.core.internal.grpc.Descriptors
 import com.davils.kvant.core.internal.grpc.unaryCall
 import com.davils.kvant.core.internal.transport.EndpointPool
@@ -66,7 +67,9 @@ internal class Gate(
                 headers = headers,
             )
         } catch (expectedRefusal: StatusException) {
-            val isStale = verdictOf(expectedRefusal.status, isWrite = false).isTokenStale
+            val verdict = verdictOf(expectedRefusal.status, isWrite = false)
+            val isStale = verdict.isTokenStale
+            if (isStale && !provider.isRenewable) throw EtcdException(verdict.failure, expectedRefusal)
             if (isStale && token != null) provider.invalidate(token)
             null
         }

@@ -33,6 +33,8 @@ private val LOST_IN_FLIGHT: Set<ServerError> = setOf(
     ServerError.TIMEOUT,
     ServerError.TIMEOUT_DUE_TO_LEADER_FAIL,
     ServerError.TIMEOUT_DUE_TO_CONNECTION_LOST,
+    ServerError.CANCELED,
+    ServerError.DEADLINE_EXCEEDED,
 )
 
 private val READ_TRANSPORT_RETRIES: Set<StatusCode> = setOf(StatusCode.UNAVAILABLE, StatusCode.UNKNOWN)

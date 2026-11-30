@@ -26,6 +26,7 @@ import com.davils.kontinuity.circuitbreaker.CircuitBreaker
 import com.davils.kontinuity.circuitbreaker.circuitBreaker
 import com.davils.kontinuity.core.Environment
 import com.davils.kontinuity.core.environment
+import com.davils.kontinuity.core.filter.ResultFilter
 import com.davils.kontinuity.retry.retry
 import com.davils.kontinuity.retry.retryConfig
 import com.davils.kore.core.annotation.DavilsInternal
@@ -40,6 +41,7 @@ import com.davils.kvant.core.failure.EtcdFailure
 import com.davils.kvant.core.internal.discovery.Discoverer
 import com.davils.kvant.core.internal.discovery.SrvLookup
 import com.davils.kvant.core.internal.grpc.Descriptors
+import com.davils.kvant.core.internal.isTokenCharacter
 import com.davils.kvant.core.internal.isTokenSized
 import com.davils.kvant.core.internal.request.KeySpace
 import com.davils.kvant.core.internal.transport.EndpointPool
@@ -70,6 +72,7 @@ import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.fetchAndIncrement
 import kotlin.time.Duration
+import kotlin.time.TimeSource
 
 private const val RETRY_NAME: String = "kvant.calls"
 private const val BULKHEAD_NAME: String = "kvant.calls"
@@ -91,7 +94,10 @@ internal class DefaultEtcdClient(
         CodecLimits(maxMessageBytes = configuration.limits.maxRequestBytes),
     )
     private val responses: MessageCodec = MessageCodec(
-        CodecLimits(maxMessageBytes = configuration.limits.maxResponseBytes),
+        CodecLimits(
+            maxMessageBytes = configuration.limits.maxResponseBytes,
+            maxFields = configuration.limits.maxResponseValues,
+        ),
     )
     private val descriptors: Descriptors = Descriptors(responses)
     private val transport: ChannelSource = channels
@@ -159,12 +165,17 @@ internal class DefaultEtcdClient(
     override suspend fun shutdown() {
         if (!closed.compareAndSet(expectedValue = false, newValue = true)) return
         hub.failAll(EtcdException(EtcdFailure.Closed))
+        keeper.closeAll(EtcdException(EtcdFailure.Closed))
         val grace = configuration.timeouts.close
         withTimeoutOrNull(grace) { job.cancelAndJoin() }
         val channels = pool.close()
         channels.forEach(ManagedChannel::shutdown)
+        val deadline = TimeSource.Monotonic.markNow() + grace
         withContext(blocking) {
-            channels.forEach { channel -> channel.awaitTermination(grace.inWholeMilliseconds, TimeUnit.MILLISECONDS) }
+            channels.forEach { channel ->
+                val remaining = (-deadline.elapsedNow()).coerceAtLeast(Duration.ZERO)
+                channel.awaitTermination(remaining.inWholeMilliseconds, TimeUnit.MILLISECONDS)
+            }
         }
         channels.forEach(ManagedChannel::shutdownNow)
         transport.close(grace)
@@ -172,6 +183,8 @@ internal class DefaultEtcdClient(
 
     override fun close() {
         if (!closed.compareAndSet(expectedValue = false, newValue = true)) return
+        hub.closeAll(EtcdException(EtcdFailure.Closed))
+        keeper.closeAll(EtcdException(EtcdFailure.Closed))
         job.cancel()
         pool.close().forEach(ManagedChannel::shutdownNow)
         transport.close(Duration.ZERO)
@@ -194,7 +207,8 @@ internal class DefaultEtcdClient(
             isGated = false,
         )
         val token = invoker.unary(call).string(AuthenticateResponseMessage.TOKEN)
-        if (!isTokenSized(token.length)) throw EtcdException(EtcdFailure.Malformed)
+        val isValid = isTokenSized(token.length) && token.all(::isTokenCharacter)
+        if (!isValid) throw EtcdException(EtcdFailure.Malformed)
         return token
     }
 
@@ -220,6 +234,9 @@ internal class DefaultEtcdClient(
                 isCauseChainSearched = false
                 record(RetryableAttempt::class)
             }
+            results = ResultFilter.None
+            isFailingAfterMaxAttempts = false
+            onDiscardedResult = null
         }
         return InvokerParts(
             pool = pool,

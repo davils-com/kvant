@@ -68,6 +68,7 @@ internal class MaintenanceClient(private val invoker: Invoker, private val maxSn
 
     override suspend fun alarms(): List<Alarm> = alarmed(
         message(AlarmRequestMessage) { set(AlarmRequestMessage.ACTION, ALARM_GET) },
+        isWrite = false,
     )
 
     override suspend fun disarm(alarm: Alarm): List<Alarm> {
@@ -76,7 +77,7 @@ internal class MaintenanceClient(private val invoker: Invoker, private val maxSn
             set(AlarmRequestMessage.MEMBER_ID, alarm.memberId)
             set(AlarmRequestMessage.ALARM, alarm.type.number)
         }
-        return alarmed(request)
+        return alarmed(request, isWrite = true)
     }
 
     override suspend fun defragment(endpoint: Endpoint) {
@@ -123,8 +124,8 @@ internal class MaintenanceClient(private val invoker: Invoker, private val maxSn
         return response.string(DowngradeResponseMessage.VERSION)
     }
 
-    private suspend fun alarmed(request: Message): List<Alarm> {
-        val response = invoker.unary(UnaryCall(MaintenanceService.ALARM, request, isWrite = false))
+    private suspend fun alarmed(request: Message, isWrite: Boolean): List<Alarm> {
+        val response = invoker.unary(UnaryCall(MaintenanceService.ALARM, request, isWrite = isWrite))
         return response.messages(AlarmResponseMessage.ALARMS).map { alarm ->
             Alarm(
                 memberId = alarm.long(AlarmMemberMessage.MEMBER_ID),

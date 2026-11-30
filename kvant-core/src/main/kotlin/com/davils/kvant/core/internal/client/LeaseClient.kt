@@ -43,6 +43,7 @@ import com.davils.kvant.core.protocol.schema.LeaseStatusMessage
 import com.davils.kvant.core.protocol.schema.LeaseTimeToLiveRequestMessage
 import com.davils.kvant.core.protocol.schema.LeaseTimeToLiveResponseMessage
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.DurationUnit
@@ -61,7 +62,7 @@ internal class LeaseClient(
             set(LeaseGrantRequestMessage.TTL, seconds)
             set(LeaseGrantRequestMessage.ID, id)
         }
-        val response = invoker.unary(UnaryCall(LeaseService.LEASE_GRANT, request, isWrite = id == 0L))
+        val response = invoker.unary(UnaryCall(LeaseService.LEASE_GRANT, request, isWrite = true))
         return LeaseGrant(
             id = response.long(LeaseGrantResponseMessage.ID),
             ttl = response.long(LeaseGrantResponseMessage.TTL).seconds,
@@ -93,7 +94,10 @@ internal class LeaseClient(
         return response.messages(LeaseLeasesResponseMessage.LEASES).map { lease -> lease.long(LeaseStatusMessage.ID) }
     }
 
-    override suspend fun keepAliveOnce(id: Long): Duration {
+    override suspend fun keepAliveOnce(id: Long): Duration =
+        withTimeoutOrNull(invoker.callTimeout) { renewedOnce(id) } ?: throw EtcdException(EtcdFailure.DeadlineExceeded)
+
+    private suspend fun renewedOnce(id: Long): Duration {
         val opened = invoker.duplex(LeaseService.LEASE_KEEP_ALIVE, endpoint = null)
         try {
             opened.stream.request(1)

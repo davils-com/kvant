@@ -26,6 +26,8 @@ internal class PasswordToken(
     private val exchange: TokenExchange,
     private val reporter: Reporter,
 ) : TokenProvider {
+    override val isRenewable: Boolean = true
+
     private val lock: Mutex = Mutex()
 
     @Volatile
