@@ -101,6 +101,7 @@ internal class DefaultEtcdClient(
         requests = requests,
         reporter = reporter,
         timeout = configuration.timeouts.connect,
+        tokens = ::currentTokens,
     )
     private val pool: EndpointPool = EndpointPool(
         PoolSettings(
@@ -178,6 +179,8 @@ internal class DefaultEtcdClient(
 
     override fun toString(): String = "EtcdClient(configuration=$configuration, isClosed=$isClosed)"
 
+    private fun currentTokens(): TokenProvider = invoker.tokens
+
     private suspend fun authenticated(user: String, password: String): String {
         val request = message(AuthenticateRequestMessage) {
             set(AuthenticateRequestMessage.NAME, user)
@@ -188,6 +191,7 @@ internal class DefaultEtcdClient(
             request = request,
             isWrite = false,
             isAuthenticated = false,
+            isGated = false,
         )
         val token = invoker.unary(call).string(AuthenticateResponseMessage.TOKEN)
         if (!isTokenSized(token.length)) throw EtcdException(EtcdFailure.Malformed)

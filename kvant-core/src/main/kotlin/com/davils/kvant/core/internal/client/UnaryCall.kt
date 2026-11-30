@@ -29,4 +29,5 @@ internal class UnaryCall(
     val isWrite: Boolean,
     val endpoint: Endpoint? = null,
     val isAuthenticated: Boolean = true,
+    val isGated: Boolean = true,
 )

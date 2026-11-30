@@ -50,7 +50,7 @@ import kotlin.time.TimeSource
 
 private const val API_VERSION: String = "3.5"
 private const val TRUE: String = "true"
-private val TOKEN_KEY: Metadata.Key<String> = Metadata.Key.of("token", Metadata.ASCII_STRING_MARSHALLER)
+internal val TOKEN_KEY: Metadata.Key<String> = Metadata.Key.of("token", Metadata.ASCII_STRING_MARSHALLER)
 private val LEADER_KEY: Metadata.Key<String> = Metadata.Key.of("hasleader", Metadata.ASCII_STRING_MARSHALLER)
 private val VERSION_KEY: Metadata.Key<String> = Metadata.Key.of("client-api-version", Metadata.ASCII_STRING_MARSHALLER)
 
@@ -146,7 +146,7 @@ internal class Invoker(private val parts: InvokerParts) {
 
     private suspend fun attemptOnce(call: UnaryCall, bytes: ByteArray, deadline: Deadline, number: Int): Message {
         checkUsable(deadline)
-        val attempt = parts.pool.acquire(call.endpoint, deadline.within(parts.connectTimeout))
+        val attempt = parts.pool.acquire(call.endpoint, deadline.within(parts.connectTimeout), call.isGated)
             ?: throw RetryableAttempt(EtcdFailure.Unreachable, null)
         val token = tokenOf(call, attempt)
         val remaining = deadline.remaining.inWholeMilliseconds

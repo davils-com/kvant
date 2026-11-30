@@ -60,12 +60,14 @@ internal class EndpointPool(private val settings: PoolSettings) {
         return removed != null
     }
 
-    suspend fun acquire(pinned: Endpoint?, timeout: Duration): Attempt? = withTimeoutOrNull(timeout) {
+    suspend fun acquire(pinned: Endpoint?, timeout: Duration, isGated: Boolean = true): Attempt? = withTimeoutOrNull(
+        timeout,
+    ) {
         var taken: Attempt? = null
         while (taken == null) {
-            gatedAll(pinned)
+            if (isGated) gatedAll(pinned)
             val candidates = ordered(pinned)
-            taken = candidates.firstNotNullOfOrNull { node -> taken(node) }
+            taken = candidates.firstNotNullOfOrNull { node -> taken(node, isGated) }
             if (taken == null) awaitChange(candidates)
         }
         taken
@@ -94,9 +96,10 @@ internal class EndpointPool(private val settings: PoolSettings) {
         return kept.values.filter { node -> node.endpoint !in wanted }
     }
 
-    private suspend fun taken(node: Node): Attempt? {
+    private suspend fun taken(node: Node, isGated: Boolean): Attempt? {
         val isReady = node.state(isConnecting = true) == ConnectivityState.READY
-        if (!isReady || !isAdmitted(node)) return null
+        val isUsable = isReady && (!isGated || isAdmitted(node))
+        if (!isUsable) return null
         return permitted(node)
     }
 

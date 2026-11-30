@@ -47,20 +47,27 @@ internal class Gate(
     private val requests: MessageCodec,
     private val reporter: Reporter,
     private val timeout: Duration,
+    private val tokens: () -> TokenProvider,
 ) {
     private val request: ByteArray by lazy { requests.encode(message(StatusRequestMessage)) }
 
     suspend fun verdictOf(node: Node, pool: EndpointPool): GateVerdict? {
         val options = CallOptions.DEFAULT.withDeadlineAfter(timeout.inWholeMilliseconds, TimeUnit.MILLISECONDS)
+        val provider = tokens()
+        val token = provider.current()
+        val headers = Metadata()
+        token?.let { value -> headers.put(TOKEN_KEY, value) }
         val response = try {
             unaryCall(
                 channel = node.channel,
                 method = descriptors.of(MaintenanceService.STATUS),
                 request = request,
                 options = options,
-                headers = Metadata(),
+                headers = headers,
             )
-        } catch (expectedUnavailable: StatusException) {
+        } catch (expectedRefusal: StatusException) {
+            val isStale = verdictOf(expectedRefusal.status, isWrite = false).isTokenStale
+            if (isStale && token != null) provider.invalidate(token)
             null
         }
         return response?.let { status -> judged(node, pool, status) }
