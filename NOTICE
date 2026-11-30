@@ -1,0 +1,8 @@
+Kvant
+Copyright 2026 Davils
+
+This product includes software developed by Davils (https://davils.com).
+
+The schemas in com.davils.kvant.core.protocol.schema are generated from the
+Protocol Buffers definitions of etcd (https://github.com/etcd-io/etcd),
+Copyright The etcd Authors, licensed under the Apache License 2.0.
