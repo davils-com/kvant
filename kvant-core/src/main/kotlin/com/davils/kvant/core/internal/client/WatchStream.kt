@@ -1,0 +1,254 @@
+/*
+ * Copyright 2026 Davils
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+@file:OptIn(DavilsInternal::class)
+
+package com.davils.kvant.core.internal.client
+
+import com.davils.kore.core.annotation.DavilsInternal
+import com.davils.kore.core.validation.violation.ViolationCode
+import com.davils.kvant.core.ClientViolationCodes
+import com.davils.kvant.core.config.LimitSettings
+import com.davils.kvant.core.failure.EtcdException
+import com.davils.kvant.core.failure.EtcdFailure
+import com.davils.kvant.core.failure.ServerError
+import com.davils.kvant.core.failure.StatusCode
+import com.davils.kvant.core.internal.grpc.Duplex
+import com.davils.kvant.core.internal.grpc.StreamEvent
+import com.davils.kvant.core.internal.mapping.eventOf
+import com.davils.kvant.core.internal.mapping.headerOf
+import com.davils.kvant.core.internal.mapping.toMessage
+import com.davils.kvant.core.kv.ResponseHeader
+import com.davils.kvant.core.protocol.Message
+import com.davils.kvant.core.protocol.message
+import com.davils.kvant.core.protocol.schema.WatchCancelRequestMessage
+import com.davils.kvant.core.protocol.schema.WatchProgressRequestMessage
+import com.davils.kvant.core.protocol.schema.WatchRequestMessage
+import com.davils.kvant.core.protocol.schema.WatchResponseMessage
+import com.davils.kvant.core.protocol.schema.WatchService
+import com.davils.kvant.core.telemetry.ClientEvent
+import com.davils.kvant.core.watch.WatchEvent
+import com.davils.kvant.core.watch.WatchResponse
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.ClosedSendChannelException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+
+private const val BROADCAST: Long = -1L
+private const val ETCD_PREFIX: String = "etcdserver: "
+private val REOPEN_DELAY: Duration = 250.milliseconds
+
+internal class WatchStream(
+    private val invoker: Invoker,
+    private val scope: CoroutineScope,
+    private val limits: LimitSettings,
+    private val reporter: Reporter,
+) {
+    private val lock: Mutex = Mutex()
+    private val subscriptions: MutableMap<Long, Subscription> = mutableMapOf()
+    private var lastId: Long = 0L
+    private var current: Duplex? = null
+    private var job: Job? = null
+
+    suspend fun add(subscription: Subscription) {
+        lock.withLock {
+            if (subscriptions.size >= limits.maxWatchesPerStream) {
+                return@withLock subscription.outbox.close(refused(ClientViolationCodes.TOO_MANY_WATCHES))
+            }
+            lastId += 1
+            subscription.id = lastId
+            subscriptions[lastId] = subscription
+            current?.send(invoker.encoded(createOf(subscription)))
+            if (job?.isActive != true) job = scope.launch { streaming() }
+        }
+    }
+
+    suspend fun remove(subscription: Subscription) {
+        lock.withLock {
+            if (subscriptions.remove(subscription.id) == null) return@withLock
+            current?.send(invoker.encoded(cancelOf(subscription.id)))
+        }
+    }
+
+    suspend fun requestProgress() {
+        lock.withLock { current?.send(invoker.encoded(PROGRESS)) }
+    }
+
+    suspend fun failAll(failure: EtcdException) {
+        lock.withLock {
+            subscriptions.values.forEach { subscription -> subscription.outbox.close(failure) }
+            subscriptions.clear()
+        }
+    }
+
+    private suspend fun streaming() {
+        while (isNeeded()) {
+            val opened = try {
+                invoker.duplex(WatchService.WATCH, endpoint = null)
+            } catch (expectedUnreachable: EtcdException) {
+                null
+            }
+            if (opened != null) followed(opened)
+            delay(REOPEN_DELAY)
+        }
+    }
+
+    private suspend fun followed(opened: Opened) {
+        val stream = opened.stream
+        try {
+            resumed(stream)
+            stream.request(1)
+            val closed = read(stream)
+            closed?.let { event -> judged(event) }
+        } finally {
+            lock.withLock { current = null }
+            stream.cancel()
+        }
+    }
+
+    private suspend fun resumed(stream: Duplex) {
+        lock.withLock {
+            current = stream
+            subscriptions.values.forEach { subscription ->
+                if (subscription.isCreated) {
+                    reporter.publish { ClientEvent.WatchResumed(reporter.client, subscription.next) }
+                }
+                subscription.isCreated = false
+                subscription.pending.clear()
+                stream.send(invoker.encoded(createOf(subscription)))
+            }
+        }
+    }
+
+    private suspend fun read(stream: Duplex): StreamEvent.Closed? {
+        for (event in stream.inbox) {
+            if (event is StreamEvent.Closed) return event
+            dispatched((event as StreamEvent.Received).message)
+            stream.request(1)
+        }
+        return null
+    }
+
+    private suspend fun judged(closed: StreamEvent.Closed) {
+        val verdict = verdictOf(closed.status, isWrite = false)
+        val isFatal = !verdict.isRetryable && verdict.failure is EtcdFailure.Server
+        if (isFatal) failAll(EtcdException(verdict.failure, closed.status.asException(closed.trailers)))
+        if (verdict.isTokenStale) invoker.tokens.current()?.let(invoker.tokens::invalidate)
+    }
+
+    private suspend fun dispatched(response: Message) {
+        val id = response.long(WatchResponseMessage.WATCH_ID)
+        val header = headerOf(response.message(WatchResponseMessage.HEADER))
+        if (id == BROADCAST) return broadcast(WatchResponse(header, emptyList()))
+        val subscription = lock.withLock { subscriptions[id] }
+        subscription?.let { found -> handled(found, response, header) }
+    }
+
+    private suspend fun handled(subscription: Subscription, response: Message, header: ResponseHeader) {
+        val isCanceled = response.bool(WatchResponseMessage.CANCELED)
+        val isCreated = response.bool(WatchResponseMessage.CREATED)
+        if (isCanceled) return canceled(subscription, response)
+        if (isCreated) return created(subscription, header.revision)
+        assembled(
+            subscription,
+            response,
+        )?.let { events -> delivered(subscription, WatchResponse(header, events), header.revision) }
+    }
+
+    private suspend fun created(subscription: Subscription, revision: Long) {
+        lock.withLock {
+            subscription.isCreated = true
+            if (subscription.next == 0L) subscription.next = revision + 1
+        }
+    }
+
+    private suspend fun canceled(subscription: Subscription, response: Message) {
+        lock.withLock { subscriptions.remove(subscription.id) }
+        val compactRevision = response.long(WatchResponseMessage.COMPACT_REVISION)
+        val reason = reasonOf(response.string(WatchResponseMessage.CANCEL_REASON))
+        val failure = EtcdFailure.Compacted(compactRevision).takeIf { compactRevision > 0L }
+            ?: EtcdFailure.Server(reason, StatusCode.CANCELLED)
+        subscription.outbox.close(EtcdException(failure))
+    }
+
+    private fun assembled(subscription: Subscription, response: Message): List<WatchEvent>? {
+        subscription.pending += response.messages(WatchResponseMessage.EVENTS)
+        val isOverflowing = subscription.pending.size > limits.maxFragmentEvents
+        if (isOverflowing) subscription.outbox.close(EtcdException(EtcdFailure.Malformed))
+        if (isOverflowing || response.bool(WatchResponseMessage.FRAGMENT)) return null
+        val events = subscription.pending.map(subscription.space::eventOf)
+        subscription.pending.clear()
+        return events
+    }
+
+    private suspend fun delivered(subscription: Subscription, response: WatchResponse, revision: Long) {
+        val fresh = response.events.filter { event -> event.kv.modRevision >= subscription.next }
+        val isProgress = response.events.isEmpty()
+        if (fresh.isEmpty() && !isProgress) return
+        val last = fresh.lastOrNull()?.kv
+        subscription.next = last?.modRevision?.plus(1) ?: maxOf(subscription.next, revision + 1)
+        sent(subscription, WatchResponse(response.header, fresh))
+    }
+
+    private suspend fun broadcast(response: WatchResponse) {
+        val targets = lock.withLock { subscriptions.values.filter(Subscription::isCreated) }
+        targets.forEach { subscription -> delivered(subscription, response, response.header.revision) }
+    }
+
+    private suspend fun sent(subscription: Subscription, response: WatchResponse) {
+        try {
+            subscription.outbox.send(response)
+        } catch (expectedGone: ClosedSendChannelException) {
+            remove(subscription)
+        }
+    }
+
+    private suspend fun isNeeded(): Boolean = lock.withLock {
+        val isNeeded = subscriptions.isNotEmpty()
+        if (!isNeeded) job = null
+        isNeeded
+    }
+
+    private companion object {
+        val PROGRESS: Message = message(WatchRequestMessage) {
+            set(WatchRequestMessage.PROGRESS_REQUEST, message(WatchProgressRequestMessage))
+        }
+
+        fun createOf(subscription: Subscription): Message = message(WatchRequestMessage) {
+            val create = subscription.spec.toMessage(subscription.space, subscription.id, subscription.next)
+            set(WatchRequestMessage.CREATE_REQUEST, create)
+        }
+
+        fun cancelOf(id: Long): Message = message(WatchRequestMessage) {
+            set(
+                WatchRequestMessage.CANCEL_REQUEST,
+                message(WatchCancelRequestMessage) { set(WatchCancelRequestMessage.WATCH_ID, id) },
+            )
+        }
+
+        fun refused(code: ViolationCode): EtcdException = EtcdException(EtcdFailure.Refused(code))
+
+        fun reasonOf(reason: String): ServerError {
+            val named = listOf(reason, ETCD_PREFIX + reason).map(ServerError::of)
+            return named.firstOrNull { error -> error != ServerError.UNRECOGNIZED } ?: ServerError.WATCH_CANCELED
+        }
+    }
+}

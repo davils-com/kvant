@@ -1,0 +1,172 @@
+/*
+ * Copyright 2026 Davils
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+@file:OptIn(DavilsInternal::class)
+
+package com.davils.kvant.core.internal.client
+
+import com.davils.kore.core.annotation.DavilsInternal
+import com.davils.kvant.core.failure.EtcdException
+import com.davils.kvant.core.failure.EtcdFailure
+import com.davils.kvant.core.failure.ServerError
+import com.davils.kvant.core.failure.StatusCode
+import com.davils.kvant.core.internal.grpc.StreamEvent
+import com.davils.kvant.core.protocol.Message
+import com.davils.kvant.core.protocol.message
+import com.davils.kvant.core.protocol.schema.LeaseKeepAliveRequestMessage
+import com.davils.kvant.core.protocol.schema.LeaseKeepAliveResponseMessage
+import com.davils.kvant.core.protocol.schema.LeaseService
+import com.davils.kvant.core.telemetry.ClientEvent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
+
+private val TICK: Duration = 250.milliseconds
+private val REOPEN_DELAY: Duration = 500.milliseconds
+private const val RENEW_FRACTION: Int = 3
+
+internal class LeaseKeeper(
+    private val invoker: Invoker,
+    private val scope: CoroutineScope,
+    private val reporter: Reporter,
+) {
+    private val lock: Mutex = Mutex()
+    private val kept: MutableMap<Long, KeptLease> = mutableMapOf()
+    private var pump: Job? = null
+
+    fun keepAlive(id: Long): Flow<Duration> = flow {
+        val updates = Channel<Duration>(Channel.CONFLATED)
+        register(id, updates)
+        try {
+            for (ttl in updates) emit(ttl)
+        } finally {
+            withContext(NonCancellable) { unregister(id, updates) }
+        }
+    }
+
+    private suspend fun register(id: Long, updates: Channel<Duration>) {
+        lock.withLock {
+            kept.getOrPut(id) { KeptLease(id) }.subscribers += updates
+            if (pump?.isActive != true) pump = scope.launch { pumped() }
+        }
+    }
+
+    private suspend fun unregister(id: Long, updates: Channel<Duration>) {
+        lock.withLock {
+            val lease = kept[id] ?: return@withLock
+            lease.subscribers -= updates
+            if (lease.subscribers.isEmpty()) kept -= id
+        }
+    }
+
+    private suspend fun pumped() {
+        while (isNeeded()) {
+            val opened = runCatchingEtcd { invoker.duplex(LeaseService.LEASE_KEEP_ALIVE, endpoint = null) }
+            if (opened != null) renewing(opened)
+            expireOverdue()
+            delay(REOPEN_DELAY)
+        }
+    }
+
+    private suspend fun renewing(opened: Opened) {
+        val stream = opened.stream
+        try {
+            coroutineScope {
+                stream.request(1)
+                val reader = launch { read(opened) }
+                while (reader.isActive && hasLeases()) {
+                    due().forEach { id -> stream.send(invoker.encoded(requestOf(id))) }
+                    expireOverdue()
+                    delay(TICK)
+                }
+                reader.cancel()
+            }
+        } finally {
+            stream.cancel()
+        }
+    }
+
+    private suspend fun read(opened: Opened) {
+        for (event in opened.stream.inbox) {
+            if (event is StreamEvent.Closed) return
+            renewed((event as StreamEvent.Received).message)
+            opened.stream.request(1)
+        }
+    }
+
+    private suspend fun renewed(response: Message) {
+        val id = response.long(LeaseKeepAliveResponseMessage.ID)
+        val ttl = response.long(LeaseKeepAliveResponseMessage.TTL)
+        lock.withLock {
+            val lease = kept[id] ?: return@withLock
+            if (ttl <= 0L) return@withLock lost(lease)
+            val now = TimeSource.Monotonic.markNow()
+            lease.renewAt = now + ttl.seconds / RENEW_FRACTION
+            lease.expiresAt = now + ttl.seconds
+            lease.subscribers.forEach { subscriber -> subscriber.trySend(ttl.seconds) }
+        }
+    }
+
+    private suspend fun due(): List<Long> = lock.withLock {
+        val due = kept.values.filter(KeptLease::isDue)
+        due.forEach { lease -> lease.renewAt = TimeSource.Monotonic.markNow() + TICK * RENEW_FRACTION }
+        due.map(KeptLease::id)
+    }
+
+    private suspend fun expireOverdue() {
+        lock.withLock { kept.values.filter(KeptLease::isExpired).forEach(::lost) }
+    }
+
+    private fun lost(lease: KeptLease) {
+        kept -= lease.id
+        val failure = EtcdException(EtcdFailure.Server(ServerError.LEASE_NOT_FOUND, StatusCode.NOT_FOUND))
+        lease.subscribers.forEach { subscriber -> subscriber.close(failure) }
+        reporter.publish { ClientEvent.LeaseLost(reporter.client, lease.id) }
+    }
+
+    private suspend fun hasLeases(): Boolean = lock.withLock { kept.isNotEmpty() }
+
+    private suspend fun isNeeded(): Boolean = lock.withLock {
+        val isNeeded = kept.isNotEmpty()
+        if (!isNeeded) pump = null
+        isNeeded
+    }
+
+    private companion object {
+        fun requestOf(id: Long): Message = message(
+            LeaseKeepAliveRequestMessage,
+        ) { set(LeaseKeepAliveRequestMessage.ID, id) }
+
+        suspend fun <T> runCatchingEtcd(block: suspend () -> T): T? = try {
+            block()
+        } catch (expectedUnavailable: EtcdException) {
+            null
+        }
+    }
+}

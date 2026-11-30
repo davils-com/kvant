@@ -1,0 +1,146 @@
+/*
+ * Copyright 2026 Davils
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+@file:OptIn(DavilsInternal::class, ExperimentalAtomicApi::class)
+
+package com.davils.kvant.core.internal.transport
+
+import com.davils.kore.core.annotation.DavilsInternal
+import com.davils.kore.core.concurrency.Guard
+import com.davils.kore.core.concurrency.guard
+import com.davils.kvant.core.Limits
+import com.davils.kvant.core.endpoint.Endpoint
+import com.davils.kvant.core.endpoint.EndpointSelection
+import io.grpc.ConnectivityState
+import io.grpc.ManagedChannel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.fetchAndIncrement
+import kotlin.coroutines.resume
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+
+private val POLL: Duration = 100.milliseconds
+
+internal class EndpointPool(private val settings: PoolSettings) {
+    private val lock: Guard = guard()
+    private val cursor: AtomicInt = AtomicInt(0)
+    private var nodes: List<Node> = emptyList()
+    private var isClosed: Boolean = false
+
+    @Volatile
+    var leader: Long = 0L
+
+    val endpoints: List<Endpoint> get() = lock.locked { nodes.map(Node::endpoint) }
+
+    val all: List<Node> get() = lock.locked { nodes }
+
+    fun replace(endpoints: List<Endpoint>): Boolean {
+        val wanted = endpoints.distinct().take(Limits.MAX_ENDPOINTS)
+        val removed = lock.locked { swapped(wanted) }
+        removed?.forEach { node -> node.channel.shutdown() }
+        return removed != null
+    }
+
+    suspend fun acquire(pinned: Endpoint?, timeout: Duration): Attempt? = withTimeoutOrNull(timeout) {
+        var taken: Attempt? = null
+        while (taken == null) {
+            val candidates = ordered(pinned)
+            taken = candidates.firstNotNullOfOrNull { node -> taken(node) }
+            if (taken == null) awaitChange(candidates)
+        }
+        taken
+    }
+
+    fun close(): List<ManagedChannel> = lock.locked {
+        isClosed = true
+        val channels = nodes.map(Node::channel)
+        nodes = emptyList()
+        channels
+    }
+
+    private fun swapped(wanted: List<Endpoint>): List<Node>? {
+        val isUnchanged = wanted.isEmpty() || wanted == nodes.map(Node::endpoint)
+        if (isClosed || isUnchanged) return null
+        val kept = nodes.associateBy(Node::endpoint)
+        nodes = wanted.map { endpoint -> kept[endpoint] ?: created(endpoint) }
+        return kept.values.filter { node -> node.endpoint !in wanted }
+    }
+
+    private suspend fun taken(node: Node): Attempt? {
+        val isReady = node.state(isConnecting = true) == ConnectivityState.READY
+        if (!isReady || !isAdmitted(node)) return null
+        return permitted(node)
+    }
+
+    private fun permitted(node: Node): Attempt? {
+        val breaker = node.breaker ?: return Attempt(node, permit = null)
+        return breaker.tryAcquirePermission()?.let { permit -> Attempt(node, permit) }
+    }
+
+    private suspend fun isAdmitted(node: Node): Boolean {
+        node.verdict?.let { verdict -> return verdict == GateVerdict.ADMITTED }
+        val verdict = node.gateLock.withLock { node.verdict ?: settings.gate(node)?.also { node.verdict = it } }
+        return verdict == GateVerdict.ADMITTED
+    }
+
+    private fun ordered(pinned: Endpoint?): List<Node> {
+        val current = lock.locked { nodes }.filterNot(Node::isRefused)
+        if (pinned != null) return current.filter { node -> node.endpoint == pinned }
+        return preferred(rotated(current))
+    }
+
+    private fun rotated(current: List<Node>): List<Node> {
+        if (current.size < 2) return current
+        val start = startOf(current)
+        return current.drop(start) + current.take(start)
+    }
+
+    private fun preferred(rotated: List<Node>): List<Node> {
+        if (settings.selection != EndpointSelection.LEADER_PREFERRED) return rotated
+        val (leaders, others) = rotated.partition { node -> leader != 0L && node.memberId == leader }
+        return leaders + others
+    }
+
+    private fun startOf(current: List<Node>): Int {
+        if (settings.selection == EndpointSelection.RANDOM) return settings.entropy.nextInt(current.size)
+        return Math.floorMod(cursor.fetchAndIncrement(), current.size)
+    }
+
+    private fun created(endpoint: Endpoint): Node =
+        Node(endpoint = endpoint, channel = settings.opener(endpoint), breaker = settings.breaker())
+
+    private companion object {
+        suspend fun awaitChange(nodes: List<Node>) {
+            if (nodes.isEmpty()) return delay(POLL)
+            withTimeoutOrNull(POLL) {
+                suspendCancellableCoroutine { continuation ->
+                    val isFired = AtomicBoolean(false)
+                    nodes.forEach { node ->
+                        node.channel.notifyWhenStateChanged(node.state(isConnecting = false)) {
+                            if (isFired.compareAndSet(expectedValue = false, newValue = true)) continuation.resume(Unit)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

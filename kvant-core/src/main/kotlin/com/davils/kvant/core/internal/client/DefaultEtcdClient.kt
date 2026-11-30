@@ -1,0 +1,230 @@
+/*
+ * Copyright 2026 Davils
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+@file:OptIn(DavilsInternal::class, ExperimentalAtomicApi::class)
+
+package com.davils.kvant.core.internal.client
+
+import com.davils.kollect.core.health.Health
+import com.davils.kollect.core.health.HealthIndicator
+import com.davils.kollect.core.health.ReasonCode
+import com.davils.kontinuity.bulkhead.bulkhead
+import com.davils.kontinuity.circuitbreaker.CircuitBreaker
+import com.davils.kontinuity.circuitbreaker.circuitBreaker
+import com.davils.kontinuity.core.Environment
+import com.davils.kontinuity.core.environment
+import com.davils.kontinuity.retry.retry
+import com.davils.kontinuity.retry.retryConfig
+import com.davils.kore.core.annotation.DavilsInternal
+import com.davils.kore.core.random.SecureEntropy
+import com.davils.kvant.core.EtcdClient
+import com.davils.kvant.core.Limits
+import com.davils.kvant.core.auth.Auth
+import com.davils.kvant.core.cluster.Cluster
+import com.davils.kvant.core.config.ClientConfiguration
+import com.davils.kvant.core.endpoint.Endpoint
+import com.davils.kvant.core.failure.EtcdException
+import com.davils.kvant.core.failure.EtcdFailure
+import com.davils.kvant.core.internal.discovery.Discoverer
+import com.davils.kvant.core.internal.discovery.SrvLookup
+import com.davils.kvant.core.internal.grpc.Descriptors
+import com.davils.kvant.core.internal.request.KeySpace
+import com.davils.kvant.core.internal.transport.EndpointPool
+import com.davils.kvant.core.internal.transport.PoolSettings
+import com.davils.kvant.core.kv.KeyValueStore
+import com.davils.kvant.core.lease.Leases
+import com.davils.kvant.core.maintenance.Maintenance
+import com.davils.kvant.core.namespace.Namespace
+import com.davils.kvant.core.protocol.CodecLimits
+import com.davils.kvant.core.protocol.MessageCodec
+import com.davils.kvant.core.protocol.message
+import com.davils.kvant.core.protocol.schema.AuthService
+import com.davils.kvant.core.protocol.schema.AuthenticateRequestMessage
+import com.davils.kvant.core.protocol.schema.AuthenticateResponseMessage
+import com.davils.kvant.core.watch.Watcher
+import io.grpc.ManagedChannel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.io.bytestring.ByteString
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.fetchAndIncrement
+import kotlin.time.Duration
+
+private const val RETRY_NAME: String = "kvant.calls"
+private const val BULKHEAD_NAME: String = "kvant.calls"
+private const val BREAKER_PREFIX: String = "kvant.member-"
+
+internal class DefaultEtcdClient(
+    override val configuration: ClientConfiguration,
+    parent: CoroutineScope,
+    channels: ChannelSource,
+) : EtcdClient {
+    private val closed: AtomicBoolean = AtomicBoolean(false)
+    private val members: AtomicInt = AtomicInt(0)
+    private val job: Job = SupervisorJob(parent.coroutineContext[Job])
+    private val scope: CoroutineScope = CoroutineScope(parent.coroutineContext + job)
+    private val reporter: Reporter = Reporter(configuration.name, configuration.telemetry)
+    private val environment: Environment = resilienceEnvironment()
+    private val requests: MessageCodec = MessageCodec(
+        CodecLimits(maxMessageBytes = configuration.limits.maxRequestBytes),
+    )
+    private val responses: MessageCodec = MessageCodec(
+        CodecLimits(maxMessageBytes = configuration.limits.maxResponseBytes),
+    )
+    private val descriptors: Descriptors = Descriptors(responses)
+    private val transport: ChannelSource = channels
+    private val gate: Gate = Gate(
+        configuration.version,
+        descriptors,
+        requests,
+        reporter,
+        configuration.timeouts.connect,
+    )
+    private val pool: EndpointPool = EndpointPool(
+        PoolSettings(
+            opener = transport::open,
+            breaker = ::breakerOf,
+            gate = { node -> gate.verdictOf(node, pool) },
+            selection = configuration.selection,
+            entropy = SecureEntropy,
+        ),
+    )
+    private val invoker: Invoker = Invoker(invokerParts())
+    private val keeper: LeaseKeeper = LeaseKeeper(invoker, scope, reporter)
+    private val hub: WatchHub = WatchHub(invoker, scope, configuration.limits, reporter)
+    private val services: Services = Services(
+        invoker,
+        hub,
+        keeper,
+        configuration.limits.maxTransactionOperations,
+        { closed.load() },
+    )
+    private val root: NamespaceView = NamespaceView(KeySpace(configuration.namespace), services)
+    private val clusterClient: ClusterClient = ClusterClient(invoker)
+    private val discoverer: Discoverer = Discoverer(
+        configuration.discovery,
+        pool,
+        clusterClient,
+        reporter,
+        SrvLookup.JNDI,
+    )
+
+    override val prefix: ByteString get() = root.prefix
+    override val kv: KeyValueStore get() = root.kv
+    override val watcher: Watcher get() = root.watcher
+    override val leases: Leases get() = root.leases
+    override val cluster: Cluster get() = clusterClient
+    override val maintenance: Maintenance = MaintenanceClient(invoker, configuration.limits.maxSnapshotBytes)
+    override val auth: Auth = AuthClient(invoker)
+    override val endpoints: List<Endpoint> get() = pool.endpoints
+    override val isClosed: Boolean get() = closed.load()
+
+    init {
+        invoker.tokens = TokenProvider.of(configuration.authentication, ::authenticated, reporter)
+        discoverer.start(scope)
+    }
+
+    override fun namespaced(prefix: ByteString): Namespace = root.namespaced(prefix)
+
+    override fun healthIndicator(): HealthIndicator = HealthIndicator { health() }
+
+    override suspend fun shutdown() {
+        if (!closed.compareAndSet(expectedValue = false, newValue = true)) return
+        hub.failAll(EtcdException(EtcdFailure.Closed))
+        val grace = configuration.timeouts.close
+        withTimeoutOrNull(grace) { job.cancelAndJoin() }
+        val channels = pool.close()
+        channels.forEach(ManagedChannel::shutdown)
+        withContext(
+            Dispatchers.IO,
+        ) { channels.forEach { channel -> channel.awaitTermination(grace.inWholeMilliseconds, TimeUnit.MILLISECONDS) } }
+        channels.forEach(ManagedChannel::shutdownNow)
+        transport.close(grace)
+    }
+
+    override fun close() {
+        if (!closed.compareAndSet(expectedValue = false, newValue = true)) return
+        job.cancel()
+        pool.close().forEach(ManagedChannel::shutdownNow)
+        transport.close(Duration.ZERO)
+    }
+
+    override fun toString(): String = "EtcdClient(configuration=$configuration, isClosed=$isClosed)"
+
+    private suspend fun authenticated(user: String, password: String): String {
+        val request = message(AuthenticateRequestMessage) {
+            set(AuthenticateRequestMessage.NAME, user)
+            set(AuthenticateRequestMessage.PASSWORD, password)
+        }
+        val call = UnaryCall(AuthService.AUTHENTICATE, request, isWrite = false, isAuthenticated = false)
+        val token = invoker.unary(call).string(AuthenticateResponseMessage.TOKEN)
+        val isValid = token.isNotEmpty() && token.length <= Limits.MAX_TOKEN_LENGTH
+        if (!isValid) throw EtcdException(EtcdFailure.Malformed)
+        return token
+    }
+
+    private suspend fun health(): Health {
+        val status = try {
+            maintenance.status()
+        } catch (expectedUnavailable: EtcdException) {
+            null
+        }
+        if (status?.hasLeader != true) return Health.down(ReasonCode.Reported)
+        return Health.Up.takeIf { status.errors.isEmpty() } ?: Health.degraded(ReasonCode.Reported)
+    }
+
+    private fun breakerOf(): CircuitBreaker? {
+        val config = configuration.resilience.circuitBreaker ?: return null
+        return circuitBreaker(BREAKER_PREFIX + members.fetchAndIncrement(), config, environment)
+    }
+
+    private fun invokerParts(): InvokerParts {
+        val resilience = configuration.resilience
+        val retryConfig = retryConfig(base = resilience.retry) {
+            failures {
+                isCauseChainSearched = false
+                record(RetryableAttempt::class)
+            }
+        }
+        return InvokerParts(
+            pool = pool,
+            descriptors = descriptors,
+            requests = requests,
+            retry = retry(RETRY_NAME, retryConfig, environment),
+            bulkhead = resilience.bulkhead?.let { config -> bulkhead(BULKHEAD_NAME, config, environment) },
+            reporter = reporter,
+            callTimeout = configuration.timeouts.call,
+            connectTimeout = configuration.timeouts.connect,
+            isLeaderRequired = configuration.isLeaderRequired,
+            isClosed = { closed.load() },
+        )
+    }
+
+    private fun resilienceEnvironment(): Environment = environment {
+        val telemetry = configuration.telemetry
+        tracer = telemetry.tracer
+        telemetry.events?.let(::events)
+        telemetry.meters?.let(::meters)
+    }
+}
