@@ -61,15 +61,15 @@ internal fun serverStreamCall(
     call.request(1)
     var isFinished = false
     try {
-        for (event in inbox) {
-            if (event is StreamEvent.Closed) {
-                isFinished = true
-                if (!event.status.isOk) throw event.status.asException(event.trailers)
-                break
-            }
-            emit((event as StreamEvent.Received).message)
+        var event = inbox.receive()
+        while (event is StreamEvent.Received) {
+            emit(event.message)
             call.request(1)
+            event = inbox.receive()
         }
+        isFinished = true
+        val closed = event as StreamEvent.Closed
+        if (!closed.status.isOk) throw closed.status.asException(closed.trailers)
     } finally {
         if (!isFinished) call.cancel(CANCELLED, null)
     }

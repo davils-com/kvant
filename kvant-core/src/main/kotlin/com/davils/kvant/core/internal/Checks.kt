@@ -20,6 +20,7 @@ import com.davils.kore.core.annotation.DavilsInternal
 import com.davils.kore.core.text.SafeText
 import com.davils.kore.core.validation.ValidationScope
 import com.davils.kvant.core.ClientViolationCodes
+import com.davils.kvant.core.Limits
 import kotlin.reflect.KProperty
 import kotlin.time.Duration
 
@@ -52,3 +53,5 @@ internal fun isShowableName(value: String, maximum: Int): Boolean {
     val isSized = value.isNotEmpty() && value.length <= maximum
     return isSized && value.all { character -> !character.isSurrogate() && SafeText.isSafe(character.code) }
 }
+
+internal fun isTokenSized(length: Int): Boolean = length in 1..Limits.MAX_TOKEN_LENGTH

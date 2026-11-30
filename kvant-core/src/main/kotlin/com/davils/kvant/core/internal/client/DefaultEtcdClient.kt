@@ -31,7 +31,6 @@ import com.davils.kontinuity.retry.retryConfig
 import com.davils.kore.core.annotation.DavilsInternal
 import com.davils.kore.core.random.SecureEntropy
 import com.davils.kvant.core.EtcdClient
-import com.davils.kvant.core.Limits
 import com.davils.kvant.core.auth.Auth
 import com.davils.kvant.core.cluster.Cluster
 import com.davils.kvant.core.config.ClientConfiguration
@@ -41,6 +40,7 @@ import com.davils.kvant.core.failure.EtcdFailure
 import com.davils.kvant.core.internal.discovery.Discoverer
 import com.davils.kvant.core.internal.discovery.SrvLookup
 import com.davils.kvant.core.internal.grpc.Descriptors
+import com.davils.kvant.core.internal.isTokenSized
 import com.davils.kvant.core.internal.request.KeySpace
 import com.davils.kvant.core.internal.transport.EndpointPool
 import com.davils.kvant.core.internal.transport.PoolSettings
@@ -190,8 +190,7 @@ internal class DefaultEtcdClient(
             isAuthenticated = false,
         )
         val token = invoker.unary(call).string(AuthenticateResponseMessage.TOKEN)
-        val isValid = token.isNotEmpty() && token.length <= Limits.MAX_TOKEN_LENGTH
-        if (!isValid) throw EtcdException(EtcdFailure.Malformed)
+        if (!isTokenSized(token.length)) throw EtcdException(EtcdFailure.Malformed)
         return token
     }
 

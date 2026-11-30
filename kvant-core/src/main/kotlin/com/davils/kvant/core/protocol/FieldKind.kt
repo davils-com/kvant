@@ -14,10 +14,22 @@
  * limitations under the License.
  */
 
+@file:OptIn(DavilsInternal::class)
+
 package com.davils.kvant.core.protocol
 
 import com.davils.kore.core.annotation.DavilsInternal
 import com.davils.kvant.core.protocol.internal.WireType
+
+private const val UINT32_MAXIMUM: Long = 0xFFFF_FFFFL
+
+internal val NUMBER_KINDS: Set<FieldKind> = setOf(
+    FieldKind.INT64,
+    FieldKind.UINT64,
+    FieldKind.INT32,
+    FieldKind.UINT32,
+    FieldKind.ENUM,
+)
 
 /**
  * The protobuf type of a [Field], as the etcd API declares it.
@@ -28,7 +40,7 @@ import com.davils.kvant.core.protocol.internal.WireType
  * @since 1.0.0
  */
 @DavilsInternal
-public enum class FieldKind(internal val wireType: Int) {
+public enum class FieldKind(internal val wireType: Int, internal val bounds: LongRange? = null) {
     /**
      * A signed 64-bit integer, encoded as a varint in two's complement.
      *
@@ -48,28 +60,28 @@ public enum class FieldKind(internal val wireType: Int) {
      *
      * @since 1.0.0
      */
-    INT32(WireType.VARINT),
+    INT32(WireType.VARINT, Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()),
 
     /**
      * An unsigned 32-bit integer, held in a [Long] from 0 to 4294967295.
      *
      * @since 1.0.0
      */
-    UINT32(WireType.VARINT),
+    UINT32(WireType.VARINT, 0L..UINT32_MAXIMUM),
 
     /**
      * An open enumeration, held in a [Long] within the range of an [Int]; a number the schema does not name is kept.
      *
      * @since 1.0.0
      */
-    ENUM(WireType.VARINT),
+    ENUM(WireType.VARINT, Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()),
 
     /**
      * A boolean, encoded as the varint 0 or 1.
      *
      * @since 1.0.0
      */
-    BOOL(WireType.VARINT),
+    BOOL(WireType.VARINT, 0L..1L),
 
     /**
      * Opaque bytes, such as a key or a value of etcd.
@@ -94,4 +106,6 @@ public enum class FieldKind(internal val wireType: Int) {
     ;
 
     internal val isScalar: Boolean get() = wireType == WireType.VARINT
+
+    internal fun fits(value: Long): Boolean = bounds?.contains(value) != false
 }

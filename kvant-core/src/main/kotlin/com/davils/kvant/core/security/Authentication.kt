@@ -26,6 +26,7 @@ import com.davils.krypt.core.SecretText
 import com.davils.kvant.core.ClientViolationCodes
 import com.davils.kvant.core.Limits
 import com.davils.kvant.core.internal.checkName
+import com.davils.kvant.core.internal.isTokenSized
 
 /**
  * How a client proves who it is to etcd.
@@ -98,7 +99,7 @@ public sealed interface Authentication : Validatable {
          * @since 1.0.0
          */
         override fun ValidationScope.validate() {
-            if (token.length in 1..Limits.MAX_TOKEN_LENGTH) return
+            if (isTokenSized(token.length)) return
             fail(::token, "must hold 1 to ${Limits.MAX_TOKEN_LENGTH} characters", ClientViolationCodes.INVALID_NAME)
         }
 

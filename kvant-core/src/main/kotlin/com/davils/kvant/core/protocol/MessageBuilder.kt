@@ -24,8 +24,6 @@ import com.davils.kore.core.collection.immutableList
 import com.davils.kore.core.collection.immutableMap
 import kotlinx.io.bytestring.ByteString
 
-private const val UINT32_MAXIMUM: Long = 0xFFFF_FFFFL
-
 /**
  * Collects the values of a [Message] of one [Schema]; created by [message].
  *
@@ -49,7 +47,7 @@ public class MessageBuilder internal constructor(private val schema: Schema) {
      * @since 1.0.0
      */
     public operator fun set(field: Field, value: Long) {
-        put(field, checkedNumber(field, value)) { kind -> kind.isScalar && kind != FieldKind.BOOL }
+        put(field, checkedNumber(field, value), NUMBER_KINDS)
     }
 
     /**
@@ -73,7 +71,7 @@ public class MessageBuilder internal constructor(private val schema: Schema) {
      * @since 1.0.0
      */
     public operator fun set(field: Field, value: Boolean) {
-        put(field, value) { kind -> kind == FieldKind.BOOL }
+        put(field, value, setOf(FieldKind.BOOL))
     }
 
     /**
@@ -85,7 +83,7 @@ public class MessageBuilder internal constructor(private val schema: Schema) {
      * @since 1.0.0
      */
     public operator fun set(field: Field, value: ByteString) {
-        put(field, value) { kind -> kind == FieldKind.BYTES }
+        put(field, value, setOf(FieldKind.BYTES))
     }
 
     /**
@@ -97,7 +95,7 @@ public class MessageBuilder internal constructor(private val schema: Schema) {
      * @since 1.0.0
      */
     public operator fun set(field: Field, value: String) {
-        put(field, value) { kind -> kind == FieldKind.STRING }
+        put(field, value, setOf(FieldKind.STRING))
     }
 
     /**
@@ -109,7 +107,7 @@ public class MessageBuilder internal constructor(private val schema: Schema) {
      * @since 1.0.0
      */
     public operator fun set(field: Field, value: Message) {
-        put(field, value) { kind -> kind == FieldKind.MESSAGE }
+        put(field, value, setOf(FieldKind.MESSAGE))
         require(value.schema === field.messageSchema) { "The message is of another schema" }
     }
 
@@ -122,7 +120,7 @@ public class MessageBuilder internal constructor(private val schema: Schema) {
      * @since 1.0.0
      */
     public fun addLongs(field: Field, items: Iterable<Long>) {
-        append(field, items.map { item -> checkedNumber(field, item) }) { kind -> kind.isScalar }
+        append(field, items.map { item -> checkedNumber(field, item) }, NUMBER_KINDS)
     }
 
     /**
@@ -134,7 +132,7 @@ public class MessageBuilder internal constructor(private val schema: Schema) {
      * @since 1.0.0
      */
     public fun addBytes(field: Field, items: Iterable<ByteString>) {
-        append(field, items.toList()) { kind -> kind == FieldKind.BYTES }
+        append(field, items.toList(), setOf(FieldKind.BYTES))
     }
 
     /**
@@ -146,7 +144,7 @@ public class MessageBuilder internal constructor(private val schema: Schema) {
      * @since 1.0.0
      */
     public fun addStrings(field: Field, items: Iterable<String>) {
-        append(field, items.toList()) { kind -> kind == FieldKind.STRING }
+        append(field, items.toList(), setOf(FieldKind.STRING))
     }
 
     /**
@@ -160,7 +158,7 @@ public class MessageBuilder internal constructor(private val schema: Schema) {
     public fun addMessages(field: Field, items: Iterable<Message>) {
         val checked = items.toList()
         require(checked.all { item -> item.schema === field.messageSchema }) { "A message is of another schema" }
-        append(field, checked) { kind -> kind == FieldKind.MESSAGE }
+        append(field, checked, setOf(FieldKind.MESSAGE))
     }
 
     internal fun build(): Message {
@@ -168,8 +166,8 @@ public class MessageBuilder internal constructor(private val schema: Schema) {
         return Message(schema, frozen.immutableMap())
     }
 
-    private fun put(field: Field, value: Any, accepts: (FieldKind) -> Boolean) {
-        checkField(field, isRepeated = false, accepts = accepts)
+    private fun put(field: Field, value: Any, accepted: Set<FieldKind>) {
+        checkField(field, isRepeated = false, accepted = accepted)
         val group = field.oneOf
         if (group != null) schema.fields.filter { member -> member.oneOf == group }.forEach { values.remove(it.number) }
         if (group == null && isDefaultValue(value)) {
@@ -179,17 +177,17 @@ public class MessageBuilder internal constructor(private val schema: Schema) {
         values[field.number] = value
     }
 
-    private fun append(field: Field, items: List<Any>, accepts: (FieldKind) -> Boolean) {
-        checkField(field, isRepeated = true, accepts = accepts)
+    private fun append(field: Field, items: List<Any>, accepted: Set<FieldKind>) {
+        checkField(field, isRepeated = true, accepted = accepted)
         if (items.isEmpty()) return
         @Suppress("UNCHECKED_CAST")
         val existing = (values[field.number] as? List<Any>).orEmpty()
         values[field.number] = existing + items
     }
 
-    private fun checkField(field: Field, isRepeated: Boolean, accepts: (FieldKind) -> Boolean) {
+    private fun checkField(field: Field, isRepeated: Boolean, accepted: Set<FieldKind>) {
         require(schema.fieldOrNull(field.number) === field) { "The field does not belong to the message" }
-        require(field.isRepeated == isRepeated && accepts(field.kind)) { "The field is not of the given kind" }
+        require(field.isRepeated == isRepeated && field.kind in accepted) { "The field is not of the given kind" }
     }
 
     private fun frozen(value: Any): Any {
@@ -198,13 +196,7 @@ public class MessageBuilder internal constructor(private val schema: Schema) {
     }
 
     private fun checkedNumber(field: Field, value: Long): Long {
-        val isFitting = when (field.kind) {
-            FieldKind.INT32, FieldKind.ENUM -> value in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()
-            FieldKind.UINT32 -> value in 0L..UINT32_MAXIMUM
-            FieldKind.INT64, FieldKind.UINT64, FieldKind.BOOL, FieldKind.BYTES -> true
-            FieldKind.STRING, FieldKind.MESSAGE -> true
-        }
-        require(isFitting) { "The value is out of the range of the field" }
+        require(field.kind.fits(value)) { "The value is out of the range of the field" }
         return value
     }
 }

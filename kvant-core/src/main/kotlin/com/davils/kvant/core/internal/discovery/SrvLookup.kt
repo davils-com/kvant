@@ -21,6 +21,7 @@ import kotlinx.coroutines.withContext
 import java.util.Hashtable
 import javax.naming.Context
 import javax.naming.NamingException
+import javax.naming.directory.Attributes
 import javax.naming.directory.InitialDirContext
 
 private const val FACTORY: String = "com.sun.jndi.dns.DnsContextFactory"
@@ -43,12 +44,15 @@ internal fun interface SrvLookup {
             environment[Context.PROVIDER_URL] = PROVIDER
             return try {
                 val context = InitialDirContext(environment)
-                val attributes = context.getAttributes(name, arrayOf(SRV))
-                val records = attributes.get(SRV)?.all?.toList()
-                records.orEmpty().map(Any::toString)
+                recordsOf(context.getAttributes(name, arrayOf(SRV)))
             } catch (expectedFailure: NamingException) {
                 null
             }
         }
     }
+}
+
+internal fun recordsOf(attributes: Attributes): List<String> {
+    val records = attributes.get(SRV) ?: return emptyList()
+    return records.all.toList().map(Any::toString)
 }

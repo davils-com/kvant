@@ -130,8 +130,8 @@ internal class Invoker(private val parts: InvokerParts) {
     }
 
     fun streamFailure(failure: Throwable, attempt: Attempt?): Throwable {
-        val status = (failure as? StatusException)?.status ?: return failure
-        val verdict = verdictOf(status, isWrite = false)
+        if (failure !is StatusException) return failure
+        val verdict = verdictOf(failure.status, isWrite = false)
         if (verdict.failure is EtcdFailure.Transport) attempt?.failed(failure)
         return EtcdException(verdict.failure, failure)
     }

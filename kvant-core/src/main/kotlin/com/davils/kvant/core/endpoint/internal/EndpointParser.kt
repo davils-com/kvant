@@ -24,7 +24,7 @@ import com.davils.kvant.core.endpoint.Endpoint
 import com.davils.kvant.core.endpoint.EndpointScheme
 
 private const val MAX_HOST_LENGTH: Int = 253
-private const val MAX_LABEL_LENGTH: Int = 63
+private val LABEL: Regex = Regex("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
 
 internal fun parseEndpoint(text: String): Endpoint? {
     val isSized = text.isNotEmpty() && text.length <= Limits.MAX_ENDPOINT_LENGTH
@@ -76,8 +76,4 @@ private fun portOf(text: String): Port? {
     return port?.takeIf { parsed -> parsed.value > 0 }
 }
 
-private fun isLabel(label: String): Boolean {
-    val isSized = label.length in 1..MAX_LABEL_LENGTH
-    val isBounded = isSized && label.first() != '-' && label.last() != '-'
-    return isBounded && label.all { character -> character in 'a'..'z' || character in '0'..'9' || character == '-' }
-}
+private fun isLabel(label: String): Boolean = LABEL.matches(label)

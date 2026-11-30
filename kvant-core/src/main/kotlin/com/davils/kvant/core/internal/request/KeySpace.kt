@@ -17,6 +17,7 @@
 package com.davils.kvant.core.internal.request
 
 import kotlinx.io.bytestring.ByteString
+import kotlinx.io.bytestring.startsWith
 
 private const val LAST_BYTE: Int = 0xFF
 private val ZERO: ByteString = ByteString(byteArrayOf(0))
@@ -34,11 +35,7 @@ internal class KeySpace(val prefix: ByteString) {
         is RangeEnd.Explicit -> explicitEnd(end.end)
     }
 
-    fun strip(key: ByteString): ByteString? {
-        if (isRoot) return key
-        val isInside = key.size >= prefix.size && key.substring(startIndex = 0, endIndex = prefix.size) == prefix
-        return key.takeIf { isInside }?.substring(prefix.size)
-    }
+    fun strip(key: ByteString): ByteString? = key.takeIf { isRoot || key.startsWith(prefix) }?.substring(prefix.size)
 
     fun nested(inner: ByteString): KeySpace = KeySpace(concat(first = prefix, second = inner))
 

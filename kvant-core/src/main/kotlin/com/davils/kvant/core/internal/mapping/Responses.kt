@@ -105,8 +105,7 @@ internal fun KeySpace.eventOf(message: Message): WatchEvent {
 private fun KeySpace.operationResultOf(message: Message): OperationResult {
     val member = message.oneOf(ONE_OF) ?: malformed()
     val inner = message.child(member) ?: malformed()
-    val build = RESULTS[member] ?: malformed()
-    return build(inner)
+    return RESULTS.getValue(member)(inner)
 }
 
 private const val ONE_OF: String = "response"

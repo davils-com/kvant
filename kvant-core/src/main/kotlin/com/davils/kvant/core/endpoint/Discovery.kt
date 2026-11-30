@@ -62,10 +62,7 @@ public class Discovery internal constructor(builder: DiscoveryBuilder) : Validat
     public val memberSync: MemberSync? = builder.memberSync
 
     internal val isSecure: Boolean
-        get() {
-            val first = endpoints.firstOrNull() ?: return dnsSrv?.isSecure != false
-            return first.isSecure
-        }
+        get() = endpoints.all(Endpoint::isSecure) && dnsSrv?.isSecure != false
 
     /**
      * Reports a URL that is not a valid endpoint with the code [ClientViolationCodes.INVALID_ENDPOINT], without

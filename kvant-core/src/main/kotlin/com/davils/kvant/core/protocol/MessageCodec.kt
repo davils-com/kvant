@@ -27,8 +27,6 @@ import com.davils.kvant.core.protocol.internal.ProtoWriter
 import com.davils.kvant.core.protocol.internal.WireType
 import kotlinx.io.bytestring.ByteString
 
-private const val UINT32_MAXIMUM: Long = 0xFFFF_FFFFL
-
 /**
  * Writes and reads the protobuf messages of the etcd API, strictly and within [limits].
  *
@@ -229,13 +227,7 @@ public class MessageCodec(public val limits: CodecLimits = CodecLimits.DEFAULT) 
 
     private companion object {
         fun scalar(kind: FieldKind, raw: Long): Any {
-            val isFitting = when (kind) {
-                FieldKind.INT32, FieldKind.ENUM -> raw.toInt().toLong() == raw
-                FieldKind.UINT32 -> raw in 0L..UINT32_MAXIMUM
-                FieldKind.BOOL -> raw == 0L || raw == 1L
-                FieldKind.INT64, FieldKind.UINT64, FieldKind.BYTES, FieldKind.STRING, FieldKind.MESSAGE -> true
-            }
-            if (!isFitting) throw MalformedMessageException("a number is out of the range of its field")
+            if (!kind.fits(raw)) throw MalformedMessageException("a number is out of the range of its field")
             if (kind == FieldKind.BOOL) return raw == 1L
             return raw
         }
