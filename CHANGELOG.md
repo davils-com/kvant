@@ -30,3 +30,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   test PKI and `conformanceCases()`, the behaviours of etcd that the etcd in memory shares with etcd 3.5, 3.6 and
   3.7.
 - **`kvant-bom`.** One version for every Kvant module.
+
+### Security
+
+- **Audited before the first release.** Four independent reviews of the codec, the transport, the retries and the
+  coordination recipes; every finding is fixed or documented in `SECURITY.md`.
+- **Credentials reach trusted members only.** Members found through DNS SRV or the member list must lie in the SRV
+  domain, in the domain of a seed or be addresses of an IP cluster, and the seeds always stay; credentials require
+  host name verification.
+- **Bounded answers.** `LimitSettings.maxResponseValues` bounds the values of one answer, nested messages count
+  against it and a unary call refuses a second response.
+- **Fencing that cannot pass by mistake.** `isHeld` of a mutex that is not held fails with
+  `CoordinationFailure.NotHeld` instead of comparing against revision 0.
