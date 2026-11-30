@@ -44,7 +44,11 @@ internal fun interface SrvLookup {
             environment[Context.PROVIDER_URL] = PROVIDER
             return try {
                 val context = InitialDirContext(environment)
-                recordsOf(context.getAttributes(name, arrayOf(SRV)))
+                try {
+                    recordsOf(context.getAttributes(name, arrayOf(SRV)))
+                } finally {
+                    context.close()
+                }
             } catch (expectedFailure: NamingException) {
                 null
             }

@@ -39,9 +39,9 @@ internal class NettyTransport(
     tls: TlsContext?,
     private val offload: Executor,
 ) : ChannelSource {
+    private val sslContext: KryptSslContext? = tls?.let(KryptSslContext::of)
     private val threads = configuration.threadFactory ?: DefaultThreadFactory("kvant-${configuration.name}-io", true)
     private val group = MultiThreadIoEventLoopGroup(configuration.ioThreads, threads, NioIoHandler.newFactory())
-    private val sslContext: KryptSslContext? = tls?.let(KryptSslContext::of)
 
     override fun open(endpoint: Endpoint): ManagedChannel {
         val timeouts = configuration.timeouts

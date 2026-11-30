@@ -55,3 +55,7 @@ internal fun isShowableName(value: String, maximum: Int): Boolean {
 }
 
 internal fun isTokenSized(length: Int): Boolean = length in 1..Limits.MAX_TOKEN_LENGTH
+
+internal fun isTokenCharacter(character: Char): Boolean = character in TOKEN_CHARACTERS
+
+private val TOKEN_CHARACTERS: CharRange = '!'..'~'

@@ -44,6 +44,7 @@ import kotlin.time.Duration.Companion.seconds
 
 private const val SECURE: String = "https://etcd:2379"
 private const val PLAIN: String = "http://etcd:2379"
+private const val LOOKUP_DOMAIN: String = "example.com"
 
 private val clientScope = CoroutineScope(EmptyCoroutineContext)
 
@@ -82,7 +83,7 @@ class ClientConfigurationTest : FunSpec({
             codesOf {
                 discovery {
                     dnsSrv(
-                        "example.com",
+                        LOOKUP_DOMAIN,
                     ) { isSecure = false }
                 }
             } shouldContain ClientViolationCodes.INSECURE_TRANSPORT
@@ -140,6 +141,43 @@ class ClientConfigurationTest : FunSpec({
             } shouldContain ClientViolationCodes.INVALID_LIMIT
         }
 
+        test("refuses credentials without host name verification, malformed tokens and mixed lookups") {
+            codesOf {
+                endpoints(SECURE)
+                tls(Crypto()) {
+                    isHostnameVerified = false
+                    trust { isSystemIncluded = true }
+                }
+                password("user", SecretText.of("secret"))
+            } shouldContain ClientViolationCodes.INVALID_TLS
+            val unchecked = ClientConfigurationBuilder()
+            unchecked.endpoints(SECURE)
+            unchecked.tls(Crypto()) {
+                isHostnameVerified = false
+                trust { isSystemIncluded = true }
+            }
+            val built = unchecked.build()
+            built.tls?.run { context.configuration.isHostnameVerified } shouldBe false
+            codesOf {
+                endpoints(SECURE)
+                token(SecretText.of("with space"))
+            } shouldContain ClientViolationCodes.INVALID_NAME
+            codesOf {
+                insecureTransport()
+                discovery {
+                    static(SECURE)
+                    dnsSrv(LOOKUP_DOMAIN) { isSecure = false }
+                }
+            } shouldContain ClientViolationCodes.INSECURE_TRANSPORT
+            codesOf {
+                endpoints(SECURE)
+                limits { maxResponseValues = 0 }
+            } shouldContain ClientViolationCodes.INVALID_LIMIT
+            codesOf {
+                discovery { dnsSrv(LOOKUP_DOMAIN) { serviceName = "a.b" } }
+            } shouldContain ClientViolationCodes.INVALID_ENDPOINT
+        }
+
         test("validates its discovery") {
             codesOf {
                 discovery {
@@ -168,7 +206,7 @@ class ClientConfigurationTest : FunSpec({
             val valid = ClientConfigurationBuilder()
             valid.discovery {
                 static(SECURE)
-                dnsSrv("example.com") {
+                dnsSrv(LOOKUP_DOMAIN) {
                     serviceName = "prod"
                     refreshInterval = 1.seconds
                 }

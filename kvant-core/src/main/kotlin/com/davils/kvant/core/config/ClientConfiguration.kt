@@ -211,5 +211,10 @@ public class ClientConfiguration internal constructor(builder: ClientConfigurati
         val isIdentityNeeded = authentication == Authentication.Certificate
         val hasIdentity = configured?.run { identities.isNotEmpty() } == true
         if (isIdentityNeeded && !hasIdentity) fail(::tls, "needs a client identity", ClientViolationCodes.INVALID_TLS)
+        val isHostUnchecked = configured?.isHostnameVerified == false
+        val hasSecret = authentication is Authentication.Password || authentication is Authentication.Token
+        if (isHostUnchecked && hasSecret) {
+            fail(::tls, "must verify host names when a credential is sent", ClientViolationCodes.INVALID_TLS)
+        }
     }
 }

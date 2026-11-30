@@ -80,8 +80,13 @@ public fun etcdClient(
 private fun channelsOf(configuration: ClientConfiguration, blocking: CoroutineDispatcher): ChannelSource {
     configuration.channelOpener?.let { opener -> return OpenerSource(opener) }
     val isSecure = configuration.discovery.isSecure
-    val tls = configuration.tls?.context ?: systemTls().takeIf { isSecure }
+    val tls = configuration.tls?.context ?: defaultTls(isSecure)
     return NettyTransport(configuration, tls, blocking.asExecutor())
+}
+
+private fun defaultTls(isSecure: Boolean): TlsContext? {
+    if (!isSecure) return null
+    return systemTls()
 }
 
 private fun systemTls(): TlsContext {

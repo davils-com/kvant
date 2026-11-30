@@ -38,6 +38,7 @@ internal class Discoverer(
     private val lookup: SrvLookup,
 ) {
     private val isSecure: Boolean = discovery.isSecure
+    private val trust: HostTrust = HostTrust(discovery)
 
     fun start(scope: CoroutineScope) {
         pool.replace(discovery.endpoints)
@@ -59,7 +60,8 @@ internal class Discoverer(
         }
         val urls = members.filter(::isServing).flatMap(Member::clientUrls)
         val endpoints = urls.mapNotNull(Endpoint::parseOrNull)
-        return changed(endpoints.filter { endpoint -> endpoint.isSecure == isSecure })
+        val trusted = endpoints.filter { endpoint -> endpoint.isSecure == isSecure && trust.allows(endpoint.host) }
+        return changed(discovery.endpoints + trusted)
     }
 
     private suspend fun looked(lookup: DnsSrv) {
@@ -79,7 +81,7 @@ internal class Discoverer(
     }
 
     private fun changed(endpoints: List<Endpoint>): Boolean {
-        if (!pool.replace(endpoints)) return false
+        if (!pool.replace(endpoints.distinct())) return false
         val current = pool.endpoints
         reporter.publish { ClientEvent.EndpointsChanged(reporter.client, current) }
         return true

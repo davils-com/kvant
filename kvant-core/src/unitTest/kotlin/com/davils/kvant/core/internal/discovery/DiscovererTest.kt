@@ -22,6 +22,7 @@ import com.davils.kvant.core.endpoint.DiscoveryBuilder
 import com.davils.kvant.core.endpoint.DnsSrv
 import com.davils.kvant.core.endpoint.Endpoint
 import com.davils.kvant.core.internal.client.Reporter
+import com.davils.kvant.core.internal.discovery.fixture.ListedCluster
 import com.davils.kvant.core.internal.discovery.fixture.UnreachableCluster
 import com.davils.kvant.core.internal.discovery.fixture.idlePool
 import com.davils.kvant.core.telemetry.Telemetry
@@ -89,6 +90,51 @@ class DiscovererTest : FunSpec({
             val plain = discoveryOf { dnsSrv(DOMAIN) { isSecure = false } }.dnsSrv ?: error(DOMAIN)
             val plainFound = endpointsOf(plain, listOf(ANSWER)).orEmpty()
             plainFound.single().isSecure shouldBe false
+        }
+    }
+
+    context("the trust in hosts") {
+        test("refuses SRV targets outside of the domain of the lookup") {
+            endpointsOf(lookupOf(), listOf("0 0 2379 evil.example.org.")).shouldBeNull()
+            endpointsOf(lookupOf(), listOf("0 0 2379 example.com.")).orEmpty().size shouldBe 1
+        }
+
+        test("admits the seeds, their domain and the IP addresses of an IP cluster") {
+            val named = HostTrust(
+                discoveryOf { static("https://etcd-0.prod.example.com:2379", "https://localhost:2379") },
+            )
+            named.allows("etcd-0.prod.example.com") shouldBe true
+            named.allows("etcd-3.prod.example.com") shouldBe true
+            named.allows("localhost") shouldBe true
+            named.allows("evil.example.org") shouldBe false
+            named.allows("10.0.0.1") shouldBe false
+            val addressed = HostTrust(discoveryOf { static("https://10.0.0.1:2379") })
+            addressed.allows("10.0.0.2") shouldBe true
+            addressed.allows("etcd.example.com") shouldBe false
+            HostTrust(discoveryOf { dnsSrv(DOMAIN) }).allows("etcd-9.example.com") shouldBe true
+        }
+
+        test("keeps the seeds and drops foreign members when the members are listed") {
+            val seed = "https://etcd-0.prod.example.com:2379"
+            val pool = idlePool()
+            val discoverer = Discoverer(
+                discovery = discoveryOf { static(seed) },
+                pool = pool,
+                cluster = ListedCluster(
+                    listOf(
+                        "https://evil.example.org:2379",
+                        "http://etcd-2.prod.example.com:2379",
+                        "https://etcd-1.prod.example.com:2379",
+                    ),
+                ),
+                reporter = Reporter("test", Telemetry.None),
+                lookup = SrvLookup { null },
+            )
+            discoverer.refreshFromMembers() shouldBe true
+            pool.endpoints.map { endpoint -> endpoint.toString() } shouldContainExactly listOf(
+                seed,
+                "https://etcd-1.prod.example.com:2379",
+            )
         }
     }
 

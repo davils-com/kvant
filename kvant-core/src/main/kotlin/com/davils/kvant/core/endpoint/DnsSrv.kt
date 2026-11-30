@@ -89,7 +89,7 @@ public class DnsSrv internal constructor(builder: DnsSrvBuilder) : Validatable {
      */
     override fun ValidationScope.validate() {
         if (!isHostName(domain)) fail(::domain, "must be a valid host name", ClientViolationCodes.INVALID_ENDPOINT)
-        val isServiceValid = serviceName?.let(::isHostName) != false
+        val isServiceValid = serviceName?.let { name -> '.' !in name && isHostName(name) } != false
         if (!isServiceValid) fail(::serviceName, "must be a valid label", ClientViolationCodes.INVALID_ENDPOINT)
         refreshInterval?.let { interval -> checkDuration(::refreshInterval, interval) }
     }

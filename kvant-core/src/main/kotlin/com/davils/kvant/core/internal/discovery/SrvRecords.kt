@@ -50,7 +50,9 @@ internal fun parseSrv(text: String): SrvRecord? {
 
 internal fun endpointsOf(lookup: DnsSrv, answers: List<String>): List<Endpoint>? {
     val records = answers.take(Limits.MAX_ENDPOINTS + 1).mapNotNull(::parseSrv)
-    val isValid = answers.size <= Limits.MAX_ENDPOINTS && records.size == answers.size && records.none { it.port == 0 }
+    val isWithinDomain = records.all { record -> HostTrust.isWithin(host = record.target, domain = lookup.domain) }
+    val isComplete = answers.size <= Limits.MAX_ENDPOINTS && records.size == answers.size
+    val isValid = isComplete && isWithinDomain && records.none { it.port == 0 }
     if (!isValid) return null
     val scheme = EndpointScheme.HTTPS.takeIf { lookup.isSecure } ?: EndpointScheme.HTTP
     return records.sortedWith(ORDER).map { record -> Endpoint.of(scheme, record.target, Port(record.port)) }

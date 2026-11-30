@@ -26,6 +26,7 @@ import com.davils.krypt.core.SecretText
 import com.davils.kvant.core.ClientViolationCodes
 import com.davils.kvant.core.Limits
 import com.davils.kvant.core.internal.checkName
+import com.davils.kvant.core.internal.isTokenCharacter
 import com.davils.kvant.core.internal.isTokenSized
 
 /**
@@ -99,7 +100,13 @@ public sealed interface Authentication : Validatable {
          * @since 1.0.0
          */
         override fun ValidationScope.validate() {
-            if (isTokenSized(token.length)) return
+            val isValid = token.reveal { characters ->
+                isTokenSized(
+                    characters.size,
+                ) &&
+                    characters.all(::isTokenCharacter)
+            }
+            if (isValid) return
             fail(::token, "must hold 1 to ${Limits.MAX_TOKEN_LENGTH} characters", ClientViolationCodes.INVALID_NAME)
         }
 

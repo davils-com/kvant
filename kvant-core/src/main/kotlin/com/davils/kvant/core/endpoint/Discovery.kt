@@ -85,7 +85,8 @@ public class Discovery internal constructor(builder: DiscoveryBuilder) : Validat
             )
         }
         if (endpoints.size > Limits.MAX_ENDPOINTS) fail(::endpoints, "holds too many endpoints", ViolationCode.TOO_MANY)
-        val schemes = endpoints.map(Endpoint::scheme).toSet()
+        val looked = dnsSrv?.run { EndpointScheme.HTTPS.takeIf { isSecure } ?: EndpointScheme.HTTP }
+        val schemes = endpoints.map(Endpoint::scheme).toSet() + listOfNotNull(looked)
         if (schemes.size > 1) fail(::endpoints, "mixes TLS and plaintext", ClientViolationCodes.INSECURE_TRANSPORT)
     }
 
