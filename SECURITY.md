@@ -63,6 +63,22 @@ The following are **not** vulnerabilities in Kvant:
 - **Serializable reads.** A serializable read may be answered by a member that lags behind; guard such reads with
   `ordered()` of `kvant-sync` when an answer must never go back in time.
 
+- **Discovery trusts hosts by name.** DNS SRV targets must lie in the domain of the lookup, and member sync admits only
+  the configured endpoints, hosts in the parent domain of a configured host or in the SRV domain, and IP addresses when
+  the configured endpoints are IP addresses. Trust the members with the anchors of your cluster rather than the system
+  trust store when you use discovery with credentials.
+- **Text of etcd in causes.** Messages of Kvant are constant, but an `EtcdException` keeps the gRPC status of etcd as
+  its cause; a log that prints causes prints text the member chose.
+- **Secrets on the heap.** A password is turned into a `String` for each authentication and a token is held as one; the
+  JVM cannot wipe them.
+- **Decoding on the event loop.** Answers are decoded on the event loop of the client, bounded by `maxResponseBytes`
+  and `maxResponseValues`; raising both far beyond their defaults raises the memory one answer may take.
+- **Progress reports of old etcd.** etcd before 3.5.8 may report progress while a watch still catches up; avoid
+  `requestProgress()` against such members.
+- **Ordering of transactions.** `ordered()` checks reads only: a transaction may write, so it is never repeated.
+- **A shared lease shares its locks.** A session that takes over the lease of another live session holds the same
+  mutex keys as that session.
+
 ## Verifying a Release
 
 Releases are published to `https://repo.davils.com/releases` and signed with the release key of Davils. A release
