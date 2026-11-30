@@ -21,6 +21,7 @@ import com.davils.kvant.core.failure.EtcdException
 import com.davils.kvant.core.failure.EtcdFailure
 import com.davils.kvant.core.fixture.bytes
 import com.davils.kvant.core.fixture.eventsOf
+import com.davils.kvant.core.fixture.nextRevision
 import com.davils.kvant.core.fixture.responsesOf
 import com.davils.kvant.core.fixture.text
 import com.davils.kvant.core.fixture.valueText
@@ -48,13 +49,14 @@ class WatcherTest : FunSpec({
     context("a watch") {
         test("reports writes and deletions of a prefix in order, with the previous keys") {
             withClient { client ->
+                val start = client.kv.nextRevision()
                 val watched = async(start = CoroutineStart.UNDISPATCHED) {
                     client.watcher.eventsOf("/w/", count = 3) {
                         prefix()
                         isPreviousReturned = true
+                        startRevision = start
                     }
                 }
-                delay(SETTLE)
                 client.kv.write(KEY to "a")
                 client.kv.write(KEY to "b")
                 client.kv.delete(KEY.bytes)
@@ -77,24 +79,26 @@ class WatcherTest : FunSpec({
 
         test("leaves out filtered events") {
             withClient { client ->
+                val start = client.kv.nextRevision()
                 val watched = async(start = CoroutineStart.UNDISPATCHED) {
                     client.watcher.eventsOf("/f", count = 1) {
                         fromKey()
                         isPutIgnored = true
+                        startRevision = start
                     }
                 }
-                delay(SETTLE)
                 client.kv.write("/f" to "1")
                 client.kv.delete("/f".bytes)
                 watched.await().single().type shouldBe WatchEventType.DELETE
+                val next = client.kv.nextRevision()
                 val deletions = async(start = CoroutineStart.UNDISPATCHED) {
                     client.watcher.eventsOf("/g", count = 1) {
                         range("/h".bytes)
                         isDeleteIgnored = true
                         isProgressNotified = true
+                        startRevision = next
                     }
                 }
-                delay(SETTLE)
                 client.kv.write("/g" to "1")
                 deletions.await().single().type shouldBe WatchEventType.PUT
             }
@@ -114,8 +118,10 @@ class WatcherTest : FunSpec({
 
         test("continues without gaps or duplicates after its stream breaks") {
             withEtcd(options = { members = 2 }) { etcd, client ->
-                val watched = async(start = CoroutineStart.UNDISPATCHED) { client.watcher.eventsOf("/r", count = 3) }
-                delay(SETTLE)
+                val start = client.kv.nextRevision()
+                val watched = async(start = CoroutineStart.UNDISPATCHED) {
+                    client.watcher.eventsOf("/r", count = 3) { startRevision = start }
+                }
                 client.kv.write("/r" to "1")
                 delay(SETTLE)
                 etcd.faults.breakStreams()
@@ -143,8 +149,10 @@ class WatcherTest : FunSpec({
         test("inside a namespace sees its keys without the prefix") {
             withClient { client ->
                 val inner = client.namespaced("/ns/")
-                val watched = async(start = CoroutineStart.UNDISPATCHED) { inner.watcher.eventsOf("k", count = 1) }
-                delay(SETTLE)
+                val start = client.kv.nextRevision()
+                val watched = async(start = CoroutineStart.UNDISPATCHED) {
+                    inner.watcher.eventsOf("k", count = 1) { startRevision = start }
+                }
                 client.kv.write("/ns/k" to "1")
                 val event = watched.await().single()
                 event.kv.key.text shouldBe "k"

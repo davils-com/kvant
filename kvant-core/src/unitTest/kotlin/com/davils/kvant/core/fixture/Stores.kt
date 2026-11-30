@@ -42,6 +42,11 @@ suspend fun KeyValueStore.valueOf(key: String): String? {
 
 suspend fun KeyValueStore.countOf(key: String): Long = get(key.bytes).count
 
+suspend fun KeyValueStore.nextRevision(): Long {
+    val result = get("/".bytes)
+    return result.header.revision + 1
+}
+
 fun Flow<WatchResponse>.events(count: Int): Flow<WatchEvent> {
     val events = transform { response -> response.events.forEach { event -> emit(event) } }
     return events.take(count)
