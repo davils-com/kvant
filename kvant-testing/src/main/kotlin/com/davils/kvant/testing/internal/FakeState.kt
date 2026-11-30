@@ -82,8 +82,8 @@ internal class FakeState(val version: String, time: TimeSource, memberCount: Int
         fun memberAt(index: Int): FakeMember = FakeMember(
             id = FIRST_ID + index,
             name = "member-$index",
-            peerUrls = listOf("https://member-$index.test:2380"),
-            clientUrls = listOf("https://member-$index.test:2379"),
+            peerUrls = listOf("https://member-$index.etcd.test:2380"),
+            clientUrls = listOf("https://member-$index.etcd.test:2379"),
             isLearner = false,
         )
     }
