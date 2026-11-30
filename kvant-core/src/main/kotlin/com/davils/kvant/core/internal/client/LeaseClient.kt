@@ -62,8 +62,6 @@ internal class LeaseClient(
             set(LeaseGrantRequestMessage.ID, id)
         }
         val response = invoker.unary(UnaryCall(LeaseService.LEASE_GRANT, request, isWrite = id == 0L))
-        val error = response.string(LeaseGrantResponseMessage.ERROR)
-        if (error.isNotEmpty()) throw EtcdException(EtcdFailure.Server(ServerError.of(error), StatusCode.UNKNOWN))
         return LeaseGrant(
             id = response.long(LeaseGrantResponseMessage.ID),
             ttl = response.long(LeaseGrantResponseMessage.TTL).seconds,
