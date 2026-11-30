@@ -56,7 +56,9 @@ internal class FakeServer(
         val handlers = mutableMapOf<Rpc, ServerCallHandler<Message, Message>>()
         unaryKv(handlers)
         admin.unary().forEach { (rpc, handle) -> handlers[rpc] = UnaryHandler(rpc, handle) }
-        handlers[MaintenanceService.SNAPSHOT] = UnaryHandler(MaintenanceService.SNAPSHOT) { _, caller -> admin.snapshot(caller) }
+        handlers[MaintenanceService.SNAPSHOT] = UnaryHandler(
+            MaintenanceService.SNAPSHOT,
+        ) { _, caller -> admin.snapshot(caller) }
         handlers[WatchService.WATCH] = WatchHandler()
         handlers[LeaseService.LEASE_KEEP_ALIVE] = KeepAliveHandler()
         return handlers.entries.groupBy { (rpc, _) -> rpc.service }.map { (service, entries) ->
@@ -85,7 +87,10 @@ internal class FakeServer(
             RpcKind.SERVER_STREAMING -> MethodDescriptor.MethodType.SERVER_STREAMING
             RpcKind.BIDI_STREAMING -> MethodDescriptor.MethodType.BIDI_STREAMING
         }
-        val builder = MethodDescriptor.newBuilder(ServerMarshaller(rpc.request, codec), ServerMarshaller(rpc.response, codec))
+        val builder = MethodDescriptor.newBuilder(
+            ServerMarshaller(rpc.request, codec),
+            ServerMarshaller(rpc.response, codec),
+        )
         builder.setType(type)
         builder.setFullMethodName(rpc.fullName)
         return builder.build()

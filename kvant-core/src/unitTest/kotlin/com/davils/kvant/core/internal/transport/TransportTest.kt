@@ -1,0 +1,119 @@
+/*
+ * Copyright 2026 Davils
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.davils.kvant.core.internal.transport
+
+import com.davils.krypt.tls.ClientAuthentication
+import com.davils.krypt.tls.TlsContext
+import com.davils.krypt.tls.TlsRole
+import com.davils.krypt.tls.tls
+import com.davils.kvant.core.failure.EtcdException
+import com.davils.kvant.core.failure.EtcdFailure
+import com.davils.kvant.core.fixture.countOf
+import com.davils.kvant.core.fixture.write
+import com.davils.kvant.testing.TestPki
+import com.davils.kvant.testing.testEtcd
+import com.davils.kvant.testing.testPki
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.coroutineScope
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+
+private const val KEY: String = "/net"
+private const val LOCALHOST: String = "localhost"
+private const val LOOPBACK: String = "127.0.0.1"
+
+private suspend fun serverOf(pki: TestPki, authentication: ClientAuthentication): TlsContext {
+    val identity = pki.server(LOCALHOST, LOOPBACK)
+    val configuration = tls(TlsRole.Server, pki.crypto) {
+        identities = listOf(identity)
+        applicationProtocols = listOf("h2")
+        clientAuthentication = authentication
+        trust { anchors = listOf(pki.anchor) }
+    }
+    return TlsContext(configuration)
+}
+
+class TransportTest : FunSpec({
+    test("a client talks to members over plaintext TCP") {
+        testEtcd {
+            members = 2
+            isServedOverNetwork = true
+        }.use { etcd ->
+            coroutineScope {
+                etcd.client(this) { ioThreads = 1 }.use { client ->
+                    client.kv.write(KEY to "1")
+                    client.kv.countOf(KEY) shouldBe 1L
+                    client.shutdown()
+                }
+            }
+        }
+    }
+
+    test("a client talks to members over TLS and authenticates by its certificate") {
+        val pki = testPki()
+        val server = serverOf(pki, ClientAuthentication.Required)
+        val identity = pki.client("app")
+        testEtcd { tls = server }.use { etcd ->
+            coroutineScope {
+                etcd
+                    .client(this) {
+                        tls(pki.crypto) {
+                            identities = listOf(identity)
+                            trust { anchors = listOf(pki.anchor) }
+                        }
+                        certificate()
+                    }.use { client ->
+                        client.kv.write(KEY to "1")
+                        client.kv.countOf(KEY) shouldBe 1L
+                    }
+            }
+        }
+    }
+
+    test("a client that does not trust the members cannot reach them") {
+        val pki = testPki()
+        val stranger = testPki()
+        val server = serverOf(pki, ClientAuthentication.None)
+        testEtcd { tls = server }.use { etcd ->
+            coroutineScope {
+                val untrusting = etcd.client(this) {
+                    tls(stranger.crypto) { trust { anchors = listOf(stranger.anchor) } }
+                    timeouts {
+                        connect = 500.milliseconds
+                        call = 2.seconds
+                    }
+                    resilience { retry { maxAttempts = 1 } }
+                }
+                untrusting.use { client ->
+                    shouldThrow<EtcdException> { client.kv.countOf(KEY) }.failure shouldBe EtcdFailure.Unreachable
+                }
+                val system = etcd.client(this) {
+                    timeouts {
+                        connect = 500.milliseconds
+                        call = 2.seconds
+                    }
+                    resilience { retry { maxAttempts = 1 } }
+                }
+                system.use { client ->
+                    shouldThrow<EtcdException> { client.kv.countOf(KEY) }.failure shouldBe EtcdFailure.Unreachable
+                }
+            }
+        }
+    }
+})

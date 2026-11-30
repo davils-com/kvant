@@ -1,0 +1,140 @@
+/*
+ * Copyright 2026 Davils
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.davils.kvant.core.internal.discovery
+
+import com.davils.kvant.core.config.ClientConfigurationBuilder
+import com.davils.kvant.core.endpoint.Discovery
+import com.davils.kvant.core.endpoint.DiscoveryBuilder
+import com.davils.kvant.core.endpoint.DnsSrv
+import com.davils.kvant.core.internal.client.Reporter
+import com.davils.kvant.core.internal.discovery.fixture.UnreachableCluster
+import com.davils.kvant.core.internal.discovery.fixture.idlePool
+import com.davils.kvant.core.telemetry.Telemetry
+import com.davils.kvant.testing.testEtcd
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+
+private const val DOMAIN: String = "example.com"
+private const val ANSWER: String = "0 0 2379 etcd-0.example.com."
+private const val WAIT_STEPS: Int = 50
+
+private fun discoveryOf(block: DiscoveryBuilder.() -> Unit): Discovery {
+    val builder = ClientConfigurationBuilder()
+    builder.insecureTransport()
+    builder.discovery(block)
+    return builder.build().discovery
+}
+
+private fun lookupOf(): DnsSrv = discoveryOf { dnsSrv(DOMAIN) { refreshInterval = 1.seconds } }.dnsSrv ?: error(DOMAIN)
+
+private fun discovererOf(discovery: Discovery, answers: List<String>?): Discoverer = Discoverer(
+    discovery = discovery,
+    pool = idlePool(),
+    cluster = UnreachableCluster,
+    reporter = Reporter("test", Telemetry.None),
+    lookup = SrvLookup { answers },
+)
+
+class DiscovererTest : FunSpec({
+    context("an SRV record") {
+        test("is parsed strictly") {
+            val record = parseSrv("10 60 2379 etcd-0.example.com.")
+            record?.priority shouldBe 10
+            record?.weight shouldBe 60
+            record?.port shouldBe 2379
+            record?.target shouldBe "etcd-0.example.com"
+            parseSrv("10 60 2379").shouldBeNull()
+            parseSrv("10 60 99999 etcd.").shouldBeNull()
+            parseSrv("x 60 2379 etcd.").shouldBeNull()
+            parseSrv("10 60 2379 -bad-.").shouldBeNull()
+            parseSrv("1 1 1 " + "a".repeat(600)).shouldBeNull()
+        }
+
+        test("answers become endpoints ordered by priority and weight") {
+            val answers = listOf("20 1 2379 b.example.com.", "10 5 2379 a.example.com.", "10 9 2380 c.example.com.")
+            val endpoints = endpointsOf(lookupOf(), answers).orEmpty().map { it.toString() }
+            endpoints shouldContainExactly listOf(
+                "https://c.example.com:2380",
+                "https://a.example.com:2379",
+                "https://b.example.com:2379",
+            )
+            endpointsOf(lookupOf(), listOf("10 5 0 a.example.com.")).shouldBeNull()
+            endpointsOf(lookupOf(), listOf("garbage")).shouldBeNull()
+            endpointsOf(lookupOf(), List(65) { index -> "1 1 2379 m$index.example.com." }).shouldBeNull()
+            val plain = discoveryOf { dnsSrv(DOMAIN) { isSecure = false } }.dnsSrv ?: error(DOMAIN)
+            endpointsOf(plain, listOf(ANSWER)).orEmpty().single().isSecure shouldBe false
+        }
+    }
+
+    test("a lookup of a name that does not exist finds nothing") {
+        val answers = SrvLookup.jndi(Dispatchers.IO).answers("_etcd-client-ssl._tcp.kvant.invalid")
+        answers.orEmpty() shouldBe emptyList()
+    }
+
+    context("a discoverer") {
+        test("takes the endpoints of DNS and ignores answers that fail or do not change") {
+            val discoverer = discovererOf(discoveryOf { dnsSrv(DOMAIN) }, listOf(ANSWER))
+            discoverer.refreshFromDns(lookupOf()) shouldBe true
+            discoverer.refreshFromDns(lookupOf()) shouldBe false
+            discovererOf(discoveryOf { dnsSrv(DOMAIN) }, null).refreshFromDns(lookupOf()) shouldBe false
+            discovererOf(discoveryOf { dnsSrv(DOMAIN) }, listOf("garbage")).refreshFromDns(lookupOf()) shouldBe false
+        }
+
+        test("keeps its endpoints when the members cannot be listed") {
+            discovererOf(discoveryOf { static("https://etcd:2379") }, null).refreshFromMembers() shouldBe false
+        }
+
+        test("looks up and synchronises in the background") {
+            coroutineScope {
+                val discoverer = discovererOf(
+                    discoveryOf {
+                        dnsSrv(DOMAIN) { refreshInterval = 1.seconds }
+                        memberSync { interval = 1.seconds }
+                    },
+                    listOf(ANSWER),
+                )
+                val job = launch { discoverer.start(this) }
+                delay(1500.milliseconds)
+                job.cancel()
+            }
+        }
+    }
+
+    test("a client keeps its endpoints in step with the members") {
+        testEtcd { members = 3 }.use { etcd ->
+            coroutineScope {
+                etcd.client(this, reached = etcd.members.take(1), syncInterval = 1.seconds).use { client ->
+                    client.endpoints.size shouldBe 1
+                    var waited = 0
+                    while (client.endpoints.size < 3 && waited < WAIT_STEPS) {
+                        delay(100.milliseconds)
+                        waited += 1
+                    }
+                    client.endpoints shouldContainExactly etcd.members.map { it.endpoint }
+                }
+            }
+        }
+    }
+})

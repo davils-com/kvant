@@ -17,6 +17,7 @@
 package com.davils.kvant.testing
 
 import com.davils.kore.core.annotation.DavilsDsl
+import com.davils.krypt.tls.TlsContext
 import kotlin.time.TimeSource
 
 /**
@@ -48,6 +49,23 @@ public class TestEtcdBuilder internal constructor() {
      * @since 1.0.0
      */
     public var timeSource: TimeSource = TimeSource.Monotonic
+
+    /**
+     * Whether the members listen on the loopback interface over TCP instead of in memory, so clients use the real
+     * transport of kvant; `false` unless it is set or [tls] is set.
+     *
+     * @since 1.0.0
+     */
+    public var isServedOverNetwork: Boolean = false
+
+    /**
+     * The TLS of the members, a context of the server role that offers `h2`, or `null` for plaintext; setting it
+     * serves the members over the network. Its client authentication decides whether the members ask for or require
+     * client certificates.
+     *
+     * @since 1.0.0
+     */
+    public var tls: TlsContext? = null
 
     internal fun build(): TestEtcd {
         require(members in 1..MAX_MEMBERS) { "A test etcd has 1 to $MAX_MEMBERS members" }

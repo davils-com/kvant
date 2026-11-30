@@ -35,7 +35,7 @@ suspend fun withEtcd(
 ) {
     testEtcd(options).use { etcd ->
         coroutineScope {
-            etcd.client(this, configure).use { client -> withTimeout(TEST_TIMEOUT) { block(etcd, client) } }
+            etcd.client(this, configure = configure).use { client -> withTimeout(TEST_TIMEOUT) { block(etcd, client) } }
         }
     }
 }

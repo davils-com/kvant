@@ -160,10 +160,20 @@ internal class FakeKv(private val state: FakeState) {
 
     private fun compared(compare: Message, version: Version?): Boolean {
         val order = when (compare.long(CompareMessage.TARGET)) {
-            CompareMessage.CompareTarget.VERSION -> (version?.version ?: 0L).compareTo(compare.long(CompareMessage.VERSION))
-            CompareMessage.CompareTarget.CREATE -> (version?.createRevision ?: 0L).compareTo(compare.long(CompareMessage.CREATE_REVISION))
-            CompareMessage.CompareTarget.MOD -> (version?.modRevision ?: 0L).compareTo(compare.long(CompareMessage.MOD_REVISION))
+            CompareMessage.CompareTarget.VERSION -> (version?.version ?: 0L).compareTo(
+                compare.long(CompareMessage.VERSION),
+            )
+
+            CompareMessage.CompareTarget.CREATE -> (version?.createRevision ?: 0L).compareTo(
+                compare.long(CompareMessage.CREATE_REVISION),
+            )
+
+            CompareMessage.CompareTarget.MOD -> (version?.modRevision ?: 0L).compareTo(
+                compare.long(CompareMessage.MOD_REVISION),
+            )
+
             CompareMessage.CompareTarget.LEASE -> (version?.lease ?: 0L).compareTo(compare.long(CompareMessage.LEASE))
+
             else -> Keys.compare(version?.value ?: ByteString(), compare.bytes(CompareMessage.VALUE))
         }
         return when (compare.long(CompareMessage.RESULT)) {
@@ -180,10 +190,15 @@ internal class FakeKv(private val state: FakeState) {
         shown?.let { kv -> set(PutResponseMessage.PREV_KV, keyValueOf(kv)) }
     }
 
-    private fun deleteResponse(request: Message, deleted: List<FakeEvent>): Message = message(DeleteRangeResponseMessage) {
+    private fun deleteResponse(request: Message, deleted: List<FakeEvent>): Message = message(
+        DeleteRangeResponseMessage,
+    ) {
         set(DeleteRangeResponseMessage.HEADER, state.header())
         set(DeleteRangeResponseMessage.DELETED, deleted.size.toLong())
-        val previous = deleted.mapNotNull(FakeEvent::previous).takeIf { request.bool(DeleteRangeRequestMessage.PREV_KV) }
+        val previous = deleted
+            .mapNotNull(
+                FakeEvent::previous,
+            ).takeIf { request.bool(DeleteRangeRequestMessage.PREV_KV) }
         addMessages(DeleteRangeResponseMessage.PREV_KVS, previous.orEmpty().map { kv -> keyValueOf(kv) })
     }
 

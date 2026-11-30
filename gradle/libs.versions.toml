@@ -39,6 +39,9 @@ kontinuity-bulkhead = { module = "com.davils:kontinuity-bulkhead", version.ref =
 krypt-core = { module = "com.davils:krypt-core", version.ref = "krypt" }
 krypt-tls = { module = "com.davils:krypt-tls", version.ref = "krypt" }
 krypt-testing = { module = "com.davils:krypt-testing", version.ref = "krypt" }
+krypt-authority = { module = "com.davils:krypt-authority", version.ref = "krypt" }
+krypt-keystore = { module = "com.davils:krypt-keystore", version.ref = "krypt" }
+krypt-x509 = { module = "com.davils:krypt-x509", version.ref = "krypt" }
 konnect-core = { module = "com.davils:konnect-core", version.ref = "konnect" }
 konnect-internet-protocol = { module = "com.davils:konnect-internet-protocol", version.ref = "konnect" }
 knot-shutdown = { module = "com.davils:knot-shutdown", version.ref = "knot" }

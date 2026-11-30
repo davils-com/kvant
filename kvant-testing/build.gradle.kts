@@ -29,7 +29,11 @@ kreate {
 dependencies {
     api(project(":kvant-core"))
     api(libs.kore.testing)
+    api(libs.krypt.authority)
+    api(libs.krypt.keystore)
+    api(libs.krypt.x509)
     implementation(libs.grpc.api)
+    implementation(libs.grpc.netty.shaded)
     implementation(libs.grpc.core)
     implementation(libs.grpc.inprocess)
 }

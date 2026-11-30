@@ -117,7 +117,9 @@ internal class FakeAuth {
         changed()
     }
 
-    fun permissionsOf(name: String): List<Message> = roles[name]?.toList() ?: throw FakeFailure.of(ServerError.ROLE_NOT_FOUND)
+    fun permissionsOf(name: String): List<Message> = roles[name]?.toList() ?: throw FakeFailure.of(
+        ServerError.ROLE_NOT_FOUND,
+    )
 
     fun grantPermission(name: String, permission: Message) {
         val permissions = roles[name] ?: throw FakeFailure.of(ServerError.ROLE_NOT_FOUND)
@@ -127,7 +129,12 @@ internal class FakeAuth {
 
     fun revokePermission(name: String, key: ByteString, end: ByteString) {
         val permissions = roles[name] ?: throw FakeFailure.of(ServerError.ROLE_NOT_FOUND)
-        val isRemoved = permissions.removeAll { permission -> permission.bytes(PermissionMessage.KEY) == key && permission.bytes(PermissionMessage.RANGE_END) == end }
+        val isRemoved = permissions.removeAll { permission ->
+            permission.bytes(
+                PermissionMessage.KEY,
+            ) == key &&
+                permission.bytes(PermissionMessage.RANGE_END) == end
+        }
         if (!isRemoved) throw FakeFailure.of(ServerError.PERMISSION_NOT_GRANTED)
         changed()
     }
@@ -158,11 +165,21 @@ internal class FakeAuth {
         val start = permission.bytes(PermissionMessage.KEY)
         val limit = permission.bytes(PermissionMessage.RANGE_END)
         val isStartCovered = Keys.inRange(key, start, limit) || key == start
-        val isEndCovered = end.size == 0 || (limit.size > 0 && Keys.compare(end, limit) <= 0) || limit == ByteString(byteArrayOf(0))
+        val isEndCovered = end.size == 0 ||
+            (
+                limit.size > 0 &&
+                Keys.compare(
+                    end,
+                    limit,
+                ) <= 0
+            ) ||
+            limit == ByteString(byteArrayOf(0))
         return isTypeAllowed && isStartCovered && isEndCovered
     }
 
-    private fun known(name: String): MutableSet<String> = grants[name] ?: throw FakeFailure.of(ServerError.USER_NOT_FOUND)
+    private fun known(name: String): MutableSet<String> = grants[name] ?: throw FakeFailure.of(
+        ServerError.USER_NOT_FOUND,
+    )
 
     private fun changed() {
         revision += 1

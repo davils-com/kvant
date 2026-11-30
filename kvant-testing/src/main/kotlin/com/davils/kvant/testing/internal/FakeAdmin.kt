@@ -95,21 +95,31 @@ internal class FakeAdmin(private val state: FakeState, private val member: FakeM
         AuthService.USER_ADD to { request, caller -> userAdded(request, caller) },
         AuthService.USER_GET to { request, caller -> userRoles(request, caller) },
         AuthService.USER_LIST to { _, caller -> users(caller) },
-        AuthService.USER_DELETE to { request, caller -> authChanged(caller) { state.auth.deleteUser(nameOf(request)) } },
+        AuthService.USER_DELETE to { request, caller ->
+            authChanged(
+                caller,
+            ) { state.auth.deleteUser(nameOf(request)) }
+        },
         AuthService.USER_CHANGE_PASSWORD to { request, caller -> passwordChanged(request, caller) },
         AuthService.USER_GRANT_ROLE to { request, caller -> roleGranted(request, caller) },
         AuthService.USER_REVOKE_ROLE to { request, caller -> roleRevoked(request, caller) },
         AuthService.ROLE_ADD to { request, caller -> authChanged(caller) { state.auth.addRole(nameOf(request)) } },
         AuthService.ROLE_GET to { request, caller -> rolePermissions(request, caller) },
         AuthService.ROLE_LIST to { _, caller -> roles(caller) },
-        AuthService.ROLE_DELETE to { request, caller -> authChanged(caller) { state.auth.deleteRole(roleOf(request)) } },
+        AuthService.ROLE_DELETE to { request, caller ->
+            authChanged(
+                caller,
+            ) { state.auth.deleteRole(roleOf(request)) }
+        },
         AuthService.ROLE_GRANT_PERMISSION to { request, caller -> permissionGranted(request, caller) },
         AuthService.ROLE_REVOKE_PERMISSION to { request, caller -> permissionRevoked(request, caller) },
     )
 
     fun snapshot(caller: Caller): List<Message> {
         state.auth.checkAdmin(caller)
-        val data = state.store.snapshot().joinToString("\n") { version -> "${version.key.toByteArray().contentToString()}=${version.modRevision}" }
+        val data = state.store.snapshot().joinToString(
+            "\n",
+        ) { version -> "${version.key.toByteArray().contentToString()}=${version.modRevision}" }
         val bytes = data.encodeToByteArray()
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
         val all = bytes + digest
@@ -124,7 +134,10 @@ internal class FakeAdmin(private val state: FakeState, private val member: FakeM
     }
 
     private fun granted(request: Message): Message {
-        val lease = state.leases.grant(request.long(LeaseGrantRequestMessage.TTL), request.long(LeaseGrantRequestMessage.ID))
+        val lease = state.leases.grant(
+            request.long(LeaseGrantRequestMessage.TTL),
+            request.long(LeaseGrantRequestMessage.ID),
+        )
         return message(LeaseGrantResponseMessage) {
             set(LeaseGrantResponseMessage.HEADER, state.header(member.id))
             set(LeaseGrantResponseMessage.ID, lease.id)
@@ -133,7 +146,9 @@ internal class FakeAdmin(private val state: FakeState, private val member: FakeM
     }
 
     private fun revoked(request: Message): Message {
-        val lease = state.leases.remove(request.long(LeaseRevokeRequestMessage.ID)) ?: throw FakeFailure.of(ServerError.LEASE_NOT_FOUND)
+        val lease = state.leases.remove(
+            request.long(LeaseRevokeRequestMessage.ID),
+        ) ?: throw FakeFailure.of(ServerError.LEASE_NOT_FOUND)
         state.revoked(lease)
         return headerOnly(LeaseService.LEASE_REVOKE.response, null)
     }
@@ -145,15 +160,26 @@ internal class FakeAdmin(private val state: FakeState, private val member: FakeM
         return message(LeaseTimeToLiveResponseMessage) {
             set(LeaseTimeToLiveResponseMessage.HEADER, state.header(member.id))
             set(LeaseTimeToLiveResponseMessage.ID, id)
-            set(LeaseTimeToLiveResponseMessage.TTL, lease?.remaining?.toLong(DurationUnit.SECONDS)?.coerceAtLeast(0L) ?: -1L)
+            set(
+                LeaseTimeToLiveResponseMessage.TTL,
+                lease?.remaining?.toLong(DurationUnit.SECONDS)?.coerceAtLeast(0L) ?: -1L,
+            )
             set(LeaseTimeToLiveResponseMessage.GRANTED_TTL, lease?.granted ?: 0L)
-            if (isKeysReturned) addBytes(LeaseTimeToLiveResponseMessage.KEYS, lease?.keys.orEmpty().sortedWith(Keys.ORDER))
+            if (isKeysReturned) {
+                addBytes(
+                    LeaseTimeToLiveResponseMessage.KEYS,
+                    lease?.keys.orEmpty().sortedWith(Keys.ORDER),
+                )
+            }
         }
     }
 
     private fun leases(): Message = message(LeaseLeasesResponseMessage) {
         set(LeaseLeasesResponseMessage.HEADER, state.header(member.id))
-        addMessages(LeaseLeasesResponseMessage.LEASES, state.leases.ids.map { id -> message(LeaseStatusMessage) { set(LeaseStatusMessage.ID, id) } })
+        addMessages(
+            LeaseLeasesResponseMessage.LEASES,
+            state.leases.ids.map { id -> message(LeaseStatusMessage) { set(LeaseStatusMessage.ID, id) } },
+        )
     }
 
     private fun membersResponse(schema: Schema): Message {
@@ -191,7 +217,9 @@ internal class FakeAdmin(private val state: FakeState, private val member: FakeM
 
     private fun updated(request: Message, caller: Caller): Message {
         state.auth.checkAdmin(caller)
-        memberWith(request.long(MemberUpdateRequestMessage.ID)).peerUrls = request.strings(MemberUpdateRequestMessage.PEER_URLS)
+        memberWith(
+            request.long(MemberUpdateRequestMessage.ID),
+        ).peerUrls = request.strings(MemberUpdateRequestMessage.PEER_URLS)
         return membersOf(ClusterService.MEMBER_UPDATE.response)
     }
 
@@ -223,18 +251,27 @@ internal class FakeAdmin(private val state: FakeState, private val member: FakeM
         if (action == ALARM_DEACTIVATE) state.alarms -= pair
         return message(AlarmResponseMessage) {
             set(AlarmResponseMessage.HEADER, state.header(member.id))
-            addMessages(AlarmResponseMessage.ALARMS, affected.map { (id, type) ->
+            addMessages(
+                AlarmResponseMessage.ALARMS,
+                affected.map { (id, type) ->
                 message(AlarmMemberMessage) {
                     set(AlarmMemberMessage.MEMBER_ID, id)
                     set(AlarmMemberMessage.ALARM, type)
                 }
-            })
+            }
+            )
         }
     }
 
     private fun hashed(): Message = message(HashKVResponseMessage) {
         set(HashKVResponseMessage.HEADER, state.header(member.id))
-        set(HashKVResponseMessage.HASH, state.store.snapshot().hashCode().toLong() and 0xFFFF_FFFFL)
+        set(
+            HashKVResponseMessage.HASH,
+            state.store
+            .snapshot()
+            .hashCode()
+            .toLong() and 0xFFFF_FFFFL
+        )
         set(HashKVResponseMessage.COMPACT_REVISION, state.store.compactRevision)
         set(HashKVResponseMessage.HASH_REVISION, state.store.revision)
     }
@@ -255,7 +292,10 @@ internal class FakeAdmin(private val state: FakeState, private val member: FakeM
     }
 
     private fun authenticated(request: Message): Message {
-        val token = state.auth.authenticate(request.string(AuthenticateRequestMessage.NAME), request.string(AuthenticateRequestMessage.PASSWORD))
+        val token = state.auth.authenticate(
+            request.string(AuthenticateRequestMessage.NAME),
+            request.string(AuthenticateRequestMessage.PASSWORD),
+        )
         return message(AuthenticateResponseMessage) {
             set(AuthenticateResponseMessage.HEADER, state.header(member.id))
             set(AuthenticateResponseMessage.TOKEN, token)
@@ -296,15 +336,24 @@ internal class FakeAdmin(private val state: FakeState, private val member: FakeM
     }
 
     private fun passwordChanged(request: Message, caller: Caller): Message = authChanged(caller) {
-        state.auth.changePassword(request.string(AuthUserChangePasswordRequestMessage.NAME), request.string(AuthUserChangePasswordRequestMessage.PASSWORD))
+        state.auth.changePassword(
+            request.string(AuthUserChangePasswordRequestMessage.NAME),
+            request.string(AuthUserChangePasswordRequestMessage.PASSWORD),
+        )
     }
 
     private fun roleGranted(request: Message, caller: Caller): Message = authChanged(caller) {
-        state.auth.grantRole(request.string(AuthUserGrantRoleRequestMessage.USER), request.string(AuthUserGrantRoleRequestMessage.ROLE))
+        state.auth.grantRole(
+            request.string(AuthUserGrantRoleRequestMessage.USER),
+            request.string(AuthUserGrantRoleRequestMessage.ROLE),
+        )
     }
 
     private fun roleRevoked(request: Message, caller: Caller): Message = authChanged(caller) {
-        state.auth.revokeRole(request.string(AuthUserRevokeRoleRequestMessage.NAME), request.string(AuthUserRevokeRoleRequestMessage.ROLE))
+        state.auth.revokeRole(
+            request.string(AuthUserRevokeRoleRequestMessage.NAME),
+            request.string(AuthUserRevokeRoleRequestMessage.ROLE),
+        )
     }
 
     private fun rolePermissions(request: Message, caller: Caller): Message {
@@ -319,12 +368,18 @@ internal class FakeAdmin(private val state: FakeState, private val member: FakeM
         state.auth.checkAdmin(caller)
         return message(AuthRoleListResponseMessage) {
             set(AuthRoleListResponseMessage.HEADER, state.header(member.id))
-            addStrings(AuthRoleListResponseMessage.ROLES, state.auth.roles.keys.sorted())
+            addStrings(
+                AuthRoleListResponseMessage.ROLES,
+                state.auth.roles.keys
+                .sorted()
+            )
         }
     }
 
     private fun permissionGranted(request: Message, caller: Caller): Message = authChanged(caller) {
-        val permission = request.child(AuthRoleGrantPermissionRequestMessage.PERM) ?: throw FakeFailure.of(ServerError.PERMISSION_NOT_GIVEN)
+        val permission = request.child(
+            AuthRoleGrantPermissionRequestMessage.PERM,
+        ) ?: throw FakeFailure.of(ServerError.PERMISSION_NOT_GIVEN)
         state.auth.grantPermission(request.string(AuthRoleGrantPermissionRequestMessage.NAME), permission)
     }
 
@@ -347,7 +402,9 @@ internal class FakeAdmin(private val state: FakeState, private val member: FakeM
     }
 
     private fun memberWith(id: Long): FakeMember =
-        state.members.firstOrNull { candidate -> candidate.id == id } ?: throw FakeFailure.of(ServerError.MEMBER_NOT_FOUND)
+        state.members.firstOrNull { candidate -> candidate.id == id } ?: throw FakeFailure.of(
+            ServerError.MEMBER_NOT_FOUND,
+        )
 
     private fun memberOf(found: FakeMember): Message = message(MemberMessage) {
         set(MemberMessage.ID, found.id)

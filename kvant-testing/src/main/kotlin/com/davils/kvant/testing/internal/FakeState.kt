@@ -59,7 +59,15 @@ internal class FakeState(val version: String, time: TimeSource, memberCount: Int
 
     fun revoked(lease: FakeLease) {
         val events = mutableListOf<FakeEvent>()
-        store.write { at -> lease.keys.forEach { key -> events += store.delete(key, kotlinx.io.bytestring.ByteString(), at) } }
+        store.write { at ->
+            lease.keys.forEach { key ->
+                events += store.delete(
+                    key,
+                    kotlinx.io.bytestring.ByteString(),
+                    at,
+                )
+            }
+        }
         published(events)
     }
 

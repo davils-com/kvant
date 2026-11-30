@@ -26,13 +26,13 @@ import io.grpc.netty.shaded.io.netty.channel.MultiThreadIoEventLoopGroup
 import io.grpc.netty.shaded.io.netty.channel.nio.NioIoHandler
 import io.grpc.netty.shaded.io.netty.channel.socket.nio.NioSocketChannel
 import io.grpc.netty.shaded.io.netty.util.concurrent.DefaultThreadFactory
-import java.net.InetSocketAddress
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration
 
 private const val MAX_METADATA_BYTES: Int = 64 * 1024
 private const val USER_AGENT: String = "kvant"
+private const val DNS: String = "dns:///"
 
 internal class NettyTransport(
     private val configuration: ClientConfiguration,
@@ -45,11 +45,9 @@ internal class NettyTransport(
 
     override fun open(endpoint: Endpoint): ManagedChannel {
         val timeouts = configuration.timeouts
-        val address = InetSocketAddress.createUnresolved(endpoint.host, endpoint.port.value)
-        var builder = NettyChannelBuilder.forAddress(address)
+        var builder = NettyChannelBuilder.forTarget("$DNS${endpoint.authority}")
         builder = builder.eventLoopGroup(group)
         builder = builder.channelType(NioSocketChannel::class.java)
-        builder = builder.overrideAuthority(endpoint.authority)
         builder = builder.keepAliveTime(timeouts.keepAliveTime.inWholeMilliseconds, TimeUnit.MILLISECONDS)
         builder = builder.keepAliveTimeout(timeouts.keepAliveTimeout.inWholeMilliseconds, TimeUnit.MILLISECONDS)
         builder = builder.keepAliveWithoutCalls(false)

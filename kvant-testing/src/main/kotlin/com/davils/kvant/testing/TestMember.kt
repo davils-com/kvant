@@ -58,6 +58,10 @@ public class TestMember internal constructor(private val member: FakeMember, pub
         member.isDown = false
     }
 
+    internal fun publish() {
+        member.clientUrls = listOf(endpoint.toString())
+    }
+
     /**
      * Shows the endpoint and whether the member is down.
      *

@@ -84,11 +84,13 @@ internal class FakeWatchStream(
                 lastId = maxOf(lastId, id)
                 watchers[id] = watcher
             }
-            sent(message(WatchResponseMessage) {
+            sent(
+                message(WatchResponseMessage) {
                 set(WatchResponseMessage.HEADER, state.header(memberId))
                 set(WatchResponseMessage.WATCH_ID, id)
                 set(WatchResponseMessage.CREATED, true)
-            })
+            }
+            )
             if (start > 0L) delivered(watcher, state.store.eventsSince(start))
         }
     }
@@ -96,11 +98,13 @@ internal class FakeWatchStream(
     private fun cancelled(cancel: Message) {
         val id = cancel.long(WatchCancelRequestMessage.WATCH_ID)
         val removed = lock.locked { watchers.remove(id) } ?: return
-        sent(message(WatchResponseMessage) {
+        sent(
+            message(WatchResponseMessage) {
             set(WatchResponseMessage.HEADER, state.header(memberId))
             set(WatchResponseMessage.WATCH_ID, removed.id)
             set(WatchResponseMessage.CANCELED, true)
-        })
+        }
+        )
     }
 
     private fun delivered(watcher: FakeWatcher, events: List<FakeEvent>) {
