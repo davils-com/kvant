@@ -1,0 +1,116 @@
+#
+# Copyright 2026 Davils
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+
+# What the pipeline of Kvant does. Every key overrides a default of
+# actions/plan/defaults.yml in davils-com/kotlin-workflow; a key that is not there stops the run.
+version: 1
+gradle:
+  args: ["--stacktrace"]
+
+# The integration tests start etcd 3.5, 3.6 and 3.7 in Docker through Testcontainers; ubuntu-latest has Docker.
+check:
+  tasks: [check, integrationTest]
+  reproducible:
+    clean-tasks:
+      - ":kvant-core:clean"
+      - ":kvant-concurrency:clean"
+      - ":kvant-sync:clean"
+      - ":kvant-shutdown:clean"
+      - ":kvant-testing:clean"
+    tasks:
+      - ":kvant-core:jar"
+      - ":kvant-concurrency:jar"
+      - ":kvant-sync:jar"
+      - ":kvant-shutdown:jar"
+      - ":kvant-testing:jar"
+    artifacts:
+      - "kvant-core/build/libs/*.jar"
+      - "kvant-concurrency/build/libs/*.jar"
+      - "kvant-sync/build/libs/*.jar"
+      - "kvant-shutdown/build/libs/*.jar"
+      - "kvant-testing/build/libs/*.jar"
+
+policy:
+  push-develop:
+    stages: [check, snapshot]
+    overrides:
+      check:
+        reproducible: { enabled: true }
+  push-main:
+    overrides:
+      check:
+        reproducible: { enabled: true }
+
+security:
+  gradle:
+    tasks: ["kreateAssurance"]
+  dependency-submission:
+    enabled: false
+
+publish:
+  build-tasks: [assemble]
+  tasks:
+    - ":kvant-core:publishAllPublicationsToDavilsRepository"
+    - ":kvant-concurrency:publishAllPublicationsToDavilsRepository"
+    - ":kvant-sync:publishAllPublicationsToDavilsRepository"
+    - ":kvant-shutdown:publishAllPublicationsToDavilsRepository"
+    - ":kvant-testing:publishAllPublicationsToDavilsRepository"
+    - ":kvant-bom:publishAllPublicationsToDavilsRepository"
+
+snapshot:
+  # Kvant's own build makes every build without a release tag a snapshot.
+  kreate-snapshot: false
+
+release:
+  publications:
+    discovery: explicit
+    # In upload order: every library before the bill of materials that names it.
+    list:
+      - path: com/davils/kvant-core
+        artifact: kvant-core
+        task: ":kvant-core:publishMavenPublicationToDavilsRepository"
+      - path: com/davils/kvant-concurrency
+        artifact: kvant-concurrency
+        task: ":kvant-concurrency:publishMavenPublicationToDavilsRepository"
+      - path: com/davils/kvant-sync
+        artifact: kvant-sync
+        task: ":kvant-sync:publishMavenPublicationToDavilsRepository"
+      - path: com/davils/kvant-shutdown
+        artifact: kvant-shutdown
+        task: ":kvant-shutdown:publishMavenPublicationToDavilsRepository"
+      - path: com/davils/kvant-testing
+        artifact: kvant-testing
+        task: ":kvant-testing:publishMavenPublicationToDavilsRepository"
+      - path: com/davils/kvant-bom
+        artifact: kvant-bom
+        task: ":kvant-bom:publishMavenPublicationToDavilsRepository"
+  attest:
+    subjects:
+      - "kvant-core/build/libs/*.jar"
+      - "kvant-concurrency/build/libs/*.jar"
+      - "kvant-sync/build/libs/*.jar"
+      - "kvant-shutdown/build/libs/*.jar"
+      - "kvant-testing/build/libs/*.jar"
+  github-release:
+    enabled: false
+
+# How a pull request of Dependabot repairs itself, see CONTRIBUTING.md, "Changing a Dependency".
+dependencies:
+  lock:
+    invocations:
+      - ["kreateResolveAndLockAll", "--write-locks", "--no-configuration-cache"]
+  verification:
+    tasks: [check]
