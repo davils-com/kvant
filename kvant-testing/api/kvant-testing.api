@@ -1,0 +1,85 @@
+public final class com/davils/kvant/testing/Faults {
+	public final fun breakStreams ()V
+	public final fun clear ()V
+	public final fun corrupt (Ljava/lang/String;I)V
+	public static synthetic fun corrupt$default (Lcom/davils/kvant/testing/Faults;Ljava/lang/String;IILjava/lang/Object;)V
+	public final fun electLeader ()V
+	public final fun expireTokens ()V
+	public final fun fail (Lcom/davils/kvant/core/failure/ServerError;ILjava/lang/String;)V
+	public static synthetic fun fail$default (Lcom/davils/kvant/testing/Faults;Lcom/davils/kvant/core/failure/ServerError;ILjava/lang/String;ILjava/lang/Object;)V
+	public final fun failTransport (Lcom/davils/kvant/core/failure/StatusCode;ILjava/lang/String;)V
+	public static synthetic fun failTransport$default (Lcom/davils/kvant/testing/Faults;Lcom/davils/kvant/core/failure/StatusCode;ILjava/lang/String;ILjava/lang/Object;)V
+	public final fun fragmentWatches (I)V
+	public final fun hang (Ljava/lang/String;I)V
+	public static synthetic fun hang$default (Lcom/davils/kvant/testing/Faults;Ljava/lang/String;IILjava/lang/Object;)V
+	public final fun loseLeader ()V
+	public final fun raiseNoSpace ()V
+	public final fun replayEarlier ()V
+}
+
+public final class com/davils/kvant/testing/TestEtcd : java/lang/AutoCloseable {
+	public static final field LOCALHOST Ljava/lang/String;
+	public final fun client-5_5nbZA (Lkotlinx/coroutines/CoroutineScope;Ljava/util/List;Lkotlin/time/Duration;Lkotlin/jvm/functions/Function1;)Lcom/davils/kvant/core/EtcdClient;
+	public static synthetic fun client-5_5nbZA$default (Lcom/davils/kvant/testing/TestEtcd;Lkotlinx/coroutines/CoroutineScope;Ljava/util/List;Lkotlin/time/Duration;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/davils/kvant/core/EtcdClient;
+	public fun close ()V
+	public final fun getFaults ()Lcom/davils/kvant/testing/Faults;
+	public final fun getMembers ()Ljava/util/List;
+	public final fun getRevision ()J
+}
+
+public final class com/davils/kvant/testing/TestEtcdBuilder {
+	public static final field Companion Lcom/davils/kvant/testing/TestEtcdBuilder$Companion;
+	public static final field DEFAULT_VERSION Ljava/lang/String;
+	public static final field MAX_MEMBERS I
+	public final fun getMembers ()I
+	public final fun getTimeSource ()Lkotlin/time/TimeSource;
+	public final fun getTls ()Lcom/davils/krypt/tls/TlsContext;
+	public final fun getVersion ()Ljava/lang/String;
+	public final fun isServedOverNetwork ()Z
+	public final fun setMembers (I)V
+	public final fun setServedOverNetwork (Z)V
+	public final fun setTimeSource (Lkotlin/time/TimeSource;)V
+	public final fun setTls (Lcom/davils/krypt/tls/TlsContext;)V
+	public final fun setVersion (Ljava/lang/String;)V
+}
+
+public final class com/davils/kvant/testing/TestEtcdBuilder$Companion {
+}
+
+public final class com/davils/kvant/testing/TestEtcdsKt {
+	public static final fun testEtcd (Lkotlin/jvm/functions/Function1;)Lcom/davils/kvant/testing/TestEtcd;
+	public static synthetic fun testEtcd$default (Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/davils/kvant/testing/TestEtcd;
+}
+
+public final class com/davils/kvant/testing/TestMember {
+	public final fun down ()V
+	public final fun getEndpoint ()Lcom/davils/kvant/core/endpoint/Endpoint;
+	public final fun getId ()J
+	public final fun isDown ()Z
+	public fun toString ()Ljava/lang/String;
+	public final fun up ()V
+}
+
+public final class com/davils/kvant/testing/TestPki {
+	public static final field Companion Lcom/davils/kvant/testing/TestPki$Companion;
+	public final fun client (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getAnchor ()Lcom/davils/krypt/x509/path/TrustAnchor;
+	public final fun getCrypto ()Lcom/davils/krypt/primitive/Crypto;
+	public final fun server (Ljava/lang/String;[Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/davils/kvant/testing/TestPkisKt {
+	public static final fun testPki (Lcom/davils/krypt/primitive/Crypto;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun testPki$default (Lcom/davils/krypt/primitive/Crypto;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class com/davils/kvant/testing/conformance/ConformanceCase {
+	public final fun getName ()Ljava/lang/String;
+	public final fun run (Lcom/davils/kvant/core/EtcdClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/testing/conformance/ConformanceKt {
+	public static final fun conformanceCases ()Ljava/util/List;
+}
+
