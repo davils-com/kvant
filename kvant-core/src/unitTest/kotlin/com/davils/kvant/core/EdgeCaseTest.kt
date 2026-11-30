@@ -189,6 +189,29 @@ class EdgeCaseTest : FunSpec({
     }
 
     context("a keepalive") {
+        test("fails when etcd refuses its stream for good") {
+            withEtcd { etcd, client ->
+                val lease = client.leases.grant(3.seconds)
+                etcd.faults.fail(ServerError.PERMISSION_DENIED, method = KEEP_ALIVE)
+                val kept = client.leases.keepAlive(lease.id)
+                val failure = shouldThrow<EtcdException> { kept.first() }
+                (failure.failure as EtcdFailure.Server).error shouldBe ServerError.PERMISSION_DENIED
+            }
+        }
+
+        test("reopens its stream with a new token when the token went stale") {
+            withEtcd { etcd, admin ->
+                admin.enableAuthentication()
+                coroutineScope {
+                    etcd.client(this) { password("root", SecretText.of("root")) }.use { root ->
+                        val lease = root.leases.grant(3.seconds)
+                        etcd.faults.expireTokens()
+                        root.leases.renewals(lease.id, count = 1).size shouldBe 1
+                    }
+                }
+            }
+        }
+
         test("continues after its stream breaks") {
             withEtcd { etcd, client ->
                 val lease = client.leases.grant(3.seconds)
