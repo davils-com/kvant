@@ -56,6 +56,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 private const val BROADCAST: Long = -1L
 private const val ETCD_PREFIX: String = "etcdserver: "
+private const val DESCRIPTION: String = "desc = "
 private val REOPEN_DELAY: Duration = 250.milliseconds
 
 internal class WatchStream(
@@ -159,6 +160,7 @@ internal class WatchStream(
     private suspend fun dispatched(response: Message) {
         val id = response.long(WatchResponseMessage.WATCH_ID)
         val header = headerOf(response.child(WatchResponseMessage.HEADER))
+        if (id == BROADCAST && response.bool(WatchResponseMessage.CREATED)) return refusedCreation(response)
         if (id == BROADCAST) return broadcast(WatchResponse(header, emptyList()))
         val subscription = lock.withLock { subscriptions[id] }
         subscription?.let { found -> handled(found, response, header) }
@@ -183,12 +185,26 @@ internal class WatchStream(
     }
 
     private suspend fun canceled(subscription: Subscription, response: Message) {
-        lock.withLock { subscriptions.remove(subscription.id) }
         val compactRevision = response.long(WatchResponseMessage.COMPACT_REVISION)
         val reason = reasonOf(response.string(WatchResponseMessage.CANCEL_REASON))
+        if (isStaleToken(reason)) return renewed()
         val failure = EtcdFailure.Compacted(compactRevision).takeIf { compactRevision > 0L }
             ?: EtcdFailure.Server(reason, StatusCode.CANCELLED)
+        lock.withLock { subscriptions.remove(subscription.id) }
         subscription.outbox.close(EtcdException(failure))
+    }
+
+    private suspend fun refusedCreation(response: Message) {
+        val waiting = lock.withLock {
+            val uncreated = subscriptions.values.filterNot(Subscription::isCreated)
+            uncreated.minByOrNull(Subscription::id)
+        }
+        waiting?.let { subscription -> canceled(subscription, response) }
+    }
+
+    private suspend fun renewed() {
+        invoker.tokens.current()?.let(invoker.tokens::invalidate)
+        lock.withLock { current?.cancel() }
     }
 
     private fun assembled(subscription: Subscription, response: Message): List<WatchEvent>? {
@@ -253,7 +269,8 @@ internal class WatchStream(
         fun refused(code: ViolationCode): EtcdException = EtcdException(EtcdFailure.Refused(code))
 
         fun reasonOf(reason: String): ServerError {
-            val named = listOf(reason, ETCD_PREFIX + reason).map(ServerError::of)
+            val text = reason.substringAfterLast(DESCRIPTION)
+            val named = listOf(text, ETCD_PREFIX + text).map(ServerError::of)
             return named.firstOrNull { error -> error != ServerError.UNRECOGNIZED } ?: ServerError.WATCH_CANCELED
         }
     }
