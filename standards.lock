@@ -1,0 +1,295 @@
+{
+    "schemaVersion": 1,
+    "standards": [
+        {
+            "id": "document:protocol-buffers-encoding",
+            "reviewedOn": "2026-11-30",
+            "note": "Reviewed for Kvant 1.0.0: the etcd API of 3.5 to 3.7, gRPC over HTTP/2, the protobuf encoding, TLS 1.3 with ALPN h2, DNS SRV, URIs, host names and Unicode as Kvant uses them.",
+            "snapshot": {
+                "title": "document:protocol-buffers-encoding",
+                "withdrawn": false,
+                "replacedBy": [],
+                "updatedBy": [],
+                "errata": {},
+                "fingerprint": "sha256:9c6280315bb554ef2d113ea280d40a730153d2d82f3559cca92c3c1ab2874246"
+            }
+        },
+        {
+            "id": "github:etcd-io/etcd",
+            "reviewedOn": "2026-11-30",
+            "note": "Reviewed for Kvant 1.0.0: the etcd API of 3.5 to 3.7, gRPC over HTTP/2, the protobuf encoding, TLS 1.3 with ALPN h2, DNS SRV, URIs, host names and Unicode as Kvant uses them.",
+            "snapshot": {
+                "title": "etcd-io/etcd",
+                "revision": "v3.7.4",
+                "published": "2026-11-19",
+                "withdrawn": false,
+                "replacedBy": [],
+                "updatedBy": [],
+                "errata": {}
+            }
+        },
+        {
+            "id": "github:grpc/grpc",
+            "reviewedOn": "2026-11-30",
+            "note": "Reviewed for Kvant 1.0.0: the etcd API of 3.5 to 3.7, gRPC over HTTP/2, the protobuf encoding, TLS 1.3 with ALPN h2, DNS SRV, URIs, host names and Unicode as Kvant uses them.",
+            "snapshot": {
+                "title": "grpc/grpc",
+                "revision": "v1.86.0",
+                "published": "2026-11-30",
+                "withdrawn": false,
+                "replacedBy": [],
+                "updatedBy": [],
+                "errata": {}
+            }
+        },
+        {
+            "id": "rfc:1123",
+            "reviewedOn": "2026-11-30",
+            "note": "Reviewed for Kvant 1.0.0: the etcd API of 3.5 to 3.7, gRPC over HTTP/2, the protobuf encoding, TLS 1.3 with ALPN h2, DNS SRV, URIs, host names and Unicode as Kvant uses them.",
+            "snapshot": {
+                "title": "Requirements for Internet Hosts - Application and Support",
+                "status": "INTERNET STANDARD",
+                "published": "October 1989",
+                "withdrawn": false,
+                "replacedBy": [],
+                "updatedBy": [
+                    "RFC1349",
+                    "RFC2181",
+                    "RFC5321",
+                    "RFC5966",
+                    "RFC7766",
+                    "RFC9210"
+                ],
+                "errata": {
+                    "1081": "REJECTED",
+                    "1353": "REJECTED",
+                    "1354": "VERIFIED",
+                    "2464": "REJECTED",
+                    "5456": "VERIFIED",
+                    "558": "VERIFIED",
+                    "584": "VERIFIED",
+                    "6134": "REJECTED",
+                    "6474": "VERIFIED",
+                    "6475": "VERIFIED",
+                    "8148": "VERIFIED",
+                    "8194": "VERIFIED",
+                    "8727": "REJECTED",
+                    "9207": "REPORTED"
+                }
+            }
+        },
+        {
+            "id": "rfc:2782",
+            "reviewedOn": "2026-11-30",
+            "note": "Reviewed for Kvant 1.0.0: the etcd API of 3.5 to 3.7, gRPC over HTTP/2, the protobuf encoding, TLS 1.3 with ALPN h2, DNS SRV, URIs, host names and Unicode as Kvant uses them.",
+            "snapshot": {
+                "title": "A DNS RR for specifying the location of services (DNS SRV)",
+                "status": "PROPOSED STANDARD",
+                "published": "February 2000",
+                "withdrawn": false,
+                "replacedBy": [],
+                "updatedBy": [
+                    "RFC6335",
+                    "RFC8553"
+                ],
+                "errata": {
+                    "2984": "REJECTED",
+                    "6600": "VERIFIED",
+                    "8120": "HELD"
+                }
+            }
+        },
+        {
+            "id": "rfc:3986",
+            "reviewedOn": "2026-11-30",
+            "note": "Reviewed for Kvant 1.0.0: the etcd API of 3.5 to 3.7, gRPC over HTTP/2, the protobuf encoding, TLS 1.3 with ALPN h2, DNS SRV, URIs, host names and Unicode as Kvant uses them.",
+            "snapshot": {
+                "title": "Uniform Resource Identifier (URI): Generic Syntax",
+                "status": "INTERNET STANDARD",
+                "published": "January 2005",
+                "withdrawn": false,
+                "replacedBy": [],
+                "updatedBy": [
+                    "RFC7320",
+                    "RFC8820"
+                ],
+                "errata": {
+                    "1783": "REJECTED",
+                    "2033": "HELD",
+                    "2525": "VERIFIED",
+                    "2624": "HELD",
+                    "2717": "REJECTED",
+                    "2933": "HELD",
+                    "3330": "REJECTED",
+                    "4293": "REJECTED",
+                    "4393": "REJECTED",
+                    "4394": "REJECTED",
+                    "4547": "HELD",
+                    "4789": "HELD",
+                    "4942": "HELD",
+                    "5428": "HELD",
+                    "7019": "REJECTED",
+                    "7590": "VERIFIED",
+                    "8442": "REJECTED",
+                    "9147": "REPORTED"
+                }
+            }
+        },
+        {
+            "id": "rfc:7301",
+            "reviewedOn": "2026-11-30",
+            "note": "Reviewed for Kvant 1.0.0: the etcd API of 3.5 to 3.7, gRPC over HTTP/2, the protobuf encoding, TLS 1.3 with ALPN h2, DNS SRV, URIs, host names and Unicode as Kvant uses them.",
+            "snapshot": {
+                "title": "Transport Layer Security (TLS) Application-Layer Protocol Negotiation Extension",
+                "status": "PROPOSED STANDARD",
+                "published": "July 2014",
+                "withdrawn": false,
+                "replacedBy": [],
+                "updatedBy": [
+                    "RFC8447"
+                ],
+                "errata": {
+                    "5176": "REJECTED"
+                }
+            }
+        },
+        {
+            "id": "rfc:7519",
+            "reviewedOn": "2026-11-30",
+            "note": "Reviewed for Kvant 1.0.0: the etcd API of 3.5 to 3.7, gRPC over HTTP/2, the protobuf encoding, TLS 1.3 with ALPN h2, DNS SRV, URIs, host names and Unicode as Kvant uses them.",
+            "snapshot": {
+                "title": "JSON Web Token (JWT)",
+                "status": "PROPOSED STANDARD",
+                "published": "May 2015",
+                "withdrawn": false,
+                "replacedBy": [],
+                "updatedBy": [
+                    "RFC7797",
+                    "RFC8725"
+                ],
+                "errata": {
+                    "5648": "REJECTED",
+                    "5906": "REPORTED",
+                    "6622": "REJECTED",
+                    "7720": "REPORTED",
+                    "8060": "VERIFIED",
+                    "8225": "REPORTED",
+                    "8388": "VERIFIED",
+                    "9212": "REJECTED"
+                }
+            }
+        },
+        {
+            "id": "rfc:8446",
+            "reviewedOn": "2026-11-30",
+            "note": "Reviewed for Kvant 1.0.0: the etcd API of 3.5 to 3.7, gRPC over HTTP/2, the protobuf encoding, TLS 1.3 with ALPN h2, DNS SRV, URIs, host names and Unicode as Kvant uses them.",
+            "snapshot": {
+                "title": "The Transport Layer Security (TLS) Protocol Version 1.3",
+                "status": "PROPOSED STANDARD",
+                "published": "August 2018",
+                "withdrawn": true,
+                "replacedBy": [
+                    "RFC9846"
+                ],
+                "updatedBy": [],
+                "errata": {
+                    "5483": "VERIFIED",
+                    "5627": "HELD",
+                    "5682": "HELD",
+                    "5717": "HELD",
+                    "5868": "VERIFIED",
+                    "5874": "HELD",
+                    "5976": "VERIFIED",
+                    "6120": "REJECTED",
+                    "6121": "REJECTED",
+                    "6122": "VERIFIED",
+                    "6123": "VERIFIED",
+                    "6124": "REJECTED",
+                    "6125": "HELD",
+                    "6126": "REJECTED",
+                    "6127": "REJECTED",
+                    "6128": "HELD",
+                    "6135": "HELD",
+                    "6136": "HELD",
+                    "6137": "REJECTED",
+                    "6138": "HELD",
+                    "6139": "VERIFIED",
+                    "6140": "HELD",
+                    "6141": "VERIFIED",
+                    "6142": "VERIFIED",
+                    "6143": "REJECTED",
+                    "6144": "REJECTED",
+                    "6145": "REJECTED",
+                    "6146": "VERIFIED",
+                    "6147": "HELD",
+                    "6148": "REJECTED",
+                    "6150": "REJECTED",
+                    "6151": "HELD",
+                    "6152": "REJECTED",
+                    "6204": "HELD",
+                    "6205": "HELD",
+                    "6401": "HELD",
+                    "6820": "HELD",
+                    "7003": "HELD",
+                    "7073": "HELD",
+                    "7250": "VERIFIED",
+                    "7303": "VERIFIED",
+                    "7620": "REJECTED",
+                    "7774": "VERIFIED",
+                    "8411": "REJECTED",
+                    "8423": "VERIFIED",
+                    "8794": "HELD",
+                    "8795": "VERIFIED",
+                    "8799": "VERIFIED",
+                    "8803": "VERIFIED"
+                }
+            }
+        },
+        {
+            "id": "rfc:9113",
+            "reviewedOn": "2026-11-30",
+            "note": "Reviewed for Kvant 1.0.0: the etcd API of 3.5 to 3.7, gRPC over HTTP/2, the protobuf encoding, TLS 1.3 with ALPN h2, DNS SRV, URIs, host names and Unicode as Kvant uses them.",
+            "snapshot": {
+                "title": "HTTP/2",
+                "status": "PROPOSED STANDARD",
+                "published": "June 2022",
+                "withdrawn": false,
+                "replacedBy": [],
+                "updatedBy": [],
+                "errata": {
+                    "7013": "VERIFIED",
+                    "9175": "HELD"
+                }
+            }
+        },
+        {
+            "id": "rfc:9525",
+            "reviewedOn": "2026-11-30",
+            "note": "Reviewed for Kvant 1.0.0: the etcd API of 3.5 to 3.7, gRPC over HTTP/2, the protobuf encoding, TLS 1.3 with ALPN h2, DNS SRV, URIs, host names and Unicode as Kvant uses them.",
+            "snapshot": {
+                "title": "Service Identity in TLS",
+                "status": "PROPOSED STANDARD",
+                "published": "November 2023",
+                "withdrawn": false,
+                "replacedBy": [],
+                "updatedBy": [],
+                "errata": {
+                    "8173": "HELD"
+                }
+            }
+        },
+        {
+            "id": "unicode:ucd",
+            "reviewedOn": "2026-11-30",
+            "note": "Reviewed for Kvant 1.0.0: the etcd API of 3.5 to 3.7, gRPC over HTTP/2, the protobuf encoding, TLS 1.3 with ALPN h2, DNS SRV, URIs, host names and Unicode as Kvant uses them.",
+            "snapshot": {
+                "title": "Unicode Character Database",
+                "revision": "18.0.0",
+                "withdrawn": false,
+                "replacedBy": [],
+                "updatedBy": [],
+                "errata": {}
+            }
+        }
+    ]
+}

@@ -31,8 +31,9 @@ kreate {
             }
 
             github("etcd-io/etcd") {
-                note = "The etcd v3 API: the KV, Watch, Lease, Cluster, Maintenance, Auth, Lock and Election services " +
-                    "and their messages, which the codec of kvant-core encodes by hand for etcd 3.5, 3.6 and 3.7."
+                note = "The etcd v3 API: the KV, Watch, Lease, Cluster, Maintenance and Auth services and their " +
+                    "messages, which the codec of kvant-core encodes for etcd 3.5, 3.6 and 3.7, and the recipes of " +
+                    "the concurrency package, which kvant-concurrency follows."
                 tags = """^v3\.\d+\.\d+$"""
             }
             github("grpc/grpc") {
