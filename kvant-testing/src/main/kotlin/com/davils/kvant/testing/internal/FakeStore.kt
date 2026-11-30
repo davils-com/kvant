@@ -30,8 +30,6 @@ internal class FakeStore {
     var compactRevision: Long = 0L
         private set
 
-    val events: List<FakeEvent> get() = log.toList()
-
     fun write(block: (Long) -> Unit): Long {
         pending = revision + 1
         block(pending)
@@ -47,7 +45,7 @@ internal class FakeStore {
         return keys.mapNotNull { candidate -> latest(candidate, readAt) }
     }
 
-    fun latest(key: ByteString, at: Long = revision): Version? {
+    fun latest(key: ByteString, at: Long): Version? {
         val versions = history[key] ?: return null
         val found = versions.lastOrNull { version -> version.modRevision <= at }
         return found?.takeUnless(Version::isTombstone)
@@ -95,7 +93,7 @@ internal class FakeStore {
 
     fun eventsSince(start: Long): List<FakeEvent> = log.filter { event -> event.revision >= start }
 
-    fun snapshot(): List<Version> = history.keys.mapNotNull { key -> latest(key) }
+    fun snapshot(at: Long = revision): List<Version> = history.keys.mapNotNull { key -> latest(key, at) }
 
     private fun recorded(version: Version, previous: Version?): FakeEvent {
         history.getOrPut(version.key) { mutableListOf() } += version

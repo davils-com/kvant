@@ -118,14 +118,14 @@ internal class FakeServer(
             val caller = callerOf(headers)
             call.request(2)
             return object : ServerCall.Listener<Message>() {
-                private var request: Message? = null
+                private val requests: MutableList<Message> = mutableListOf()
 
                 override fun onMessage(message: Message) {
-                    request = message
+                    requests += message
                 }
 
                 override fun onHalfClose() {
-                    answered(call, caller, checkNotNull(request))
+                    answered(call, caller, requests.single())
                 }
             }
         }

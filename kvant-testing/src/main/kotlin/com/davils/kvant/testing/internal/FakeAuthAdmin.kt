@@ -24,6 +24,9 @@ import com.davils.kvant.core.protocol.Message
 import com.davils.kvant.core.protocol.Rpc
 import com.davils.kvant.core.protocol.message
 import com.davils.kvant.core.protocol.schema.AuthEnableResponseMessage
+import com.davils.kvant.core.protocol.schema.AuthRoleAddRequestMessage
+import com.davils.kvant.core.protocol.schema.AuthRoleDeleteRequestMessage
+import com.davils.kvant.core.protocol.schema.AuthRoleGetRequestMessage
 import com.davils.kvant.core.protocol.schema.AuthRoleGetResponseMessage
 import com.davils.kvant.core.protocol.schema.AuthRoleGrantPermissionRequestMessage
 import com.davils.kvant.core.protocol.schema.AuthRoleListResponseMessage
@@ -32,6 +35,8 @@ import com.davils.kvant.core.protocol.schema.AuthService
 import com.davils.kvant.core.protocol.schema.AuthStatusResponseMessage
 import com.davils.kvant.core.protocol.schema.AuthUserAddRequestMessage
 import com.davils.kvant.core.protocol.schema.AuthUserChangePasswordRequestMessage
+import com.davils.kvant.core.protocol.schema.AuthUserDeleteRequestMessage
+import com.davils.kvant.core.protocol.schema.AuthUserGetRequestMessage
 import com.davils.kvant.core.protocol.schema.AuthUserGetResponseMessage
 import com.davils.kvant.core.protocol.schema.AuthUserGrantRoleRequestMessage
 import com.davils.kvant.core.protocol.schema.AuthUserListResponseMessage
@@ -48,14 +53,26 @@ internal class FakeAuthAdmin(private val state: FakeState, private val member: F
         AuthService.USER_ADD to { request, caller -> userAdded(request, caller) },
         AuthService.USER_GET to { request, caller -> userRoles(request, caller) },
         AuthService.USER_LIST to { _, caller -> users(caller) },
-        AuthService.USER_DELETE to { request, caller -> changed(caller) { state.auth.deleteUser(nameOf(request)) } },
+        AuthService.USER_DELETE to { request, caller ->
+            changed(
+                caller,
+            ) { state.auth.deleteUser(request.string(AuthUserDeleteRequestMessage.NAME)) }
+        },
         AuthService.USER_CHANGE_PASSWORD to { request, caller -> passwordChanged(request, caller) },
         AuthService.USER_GRANT_ROLE to { request, caller -> roleGranted(request, caller) },
         AuthService.USER_REVOKE_ROLE to { request, caller -> roleRevoked(request, caller) },
-        AuthService.ROLE_ADD to { request, caller -> changed(caller) { state.auth.addRole(nameOf(request)) } },
+        AuthService.ROLE_ADD to { request, caller ->
+            changed(
+                caller,
+            ) { state.auth.addRole(request.string(AuthRoleAddRequestMessage.NAME)) }
+        },
         AuthService.ROLE_GET to { request, caller -> rolePermissions(request, caller) },
         AuthService.ROLE_LIST to { _, caller -> roles(caller) },
-        AuthService.ROLE_DELETE to { request, caller -> changed(caller) { state.auth.deleteRole(nameOf(request)) } },
+        AuthService.ROLE_DELETE to { request, caller ->
+            changed(
+                caller,
+            ) { state.auth.deleteRole(request.string(AuthRoleDeleteRequestMessage.ROLE)) }
+        },
         AuthService.ROLE_GRANT_PERMISSION to { request, caller -> permissionGranted(request, caller) },
         AuthService.ROLE_REVOKE_PERMISSION to { request, caller -> permissionRevoked(request, caller) },
     )
@@ -92,7 +109,10 @@ internal class FakeAuthAdmin(private val state: FakeState, private val member: F
         state.auth.checkAdmin(caller)
         return message(AuthUserGetResponseMessage) {
             set(AuthUserGetResponseMessage.HEADER, state.header(member.id))
-            addStrings(AuthUserGetResponseMessage.ROLES, state.auth.rolesOf(nameOf(request)))
+            addStrings(
+                AuthUserGetResponseMessage.ROLES,
+                state.auth.rolesOf(request.string(AuthUserGetRequestMessage.NAME)),
+            )
         }
     }
 
@@ -129,7 +149,10 @@ internal class FakeAuthAdmin(private val state: FakeState, private val member: F
         state.auth.checkAdmin(caller)
         return message(AuthRoleGetResponseMessage) {
             set(AuthRoleGetResponseMessage.HEADER, state.header(member.id))
-            addMessages(AuthRoleGetResponseMessage.PERM, state.auth.permissionsOf(nameOf(request)))
+            addMessages(
+                AuthRoleGetResponseMessage.PERM,
+                state.auth.permissionsOf(request.string(AuthRoleGetRequestMessage.ROLE)),
+            )
         }
     }
 
@@ -158,6 +181,4 @@ internal class FakeAuthAdmin(private val state: FakeState, private val member: F
             end = request.bytes(AuthRoleRevokePermissionRequestMessage.RANGE_END),
         )
     }
-
-    private fun nameOf(request: Message): String = request.string(request.schema.fieldOrNull(1) ?: error("name"))
 }

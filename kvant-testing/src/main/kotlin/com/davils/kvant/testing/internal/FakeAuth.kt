@@ -46,7 +46,7 @@ internal class FakeAuth {
 
     fun enable() {
         if (!passwords.containsKey(ROOT)) throw FakeFailure.of(ServerError.ROOT_USER_NOT_EXIST)
-        if (ROOT !in grants[ROOT].orEmpty()) throw FakeFailure.of(ServerError.ROOT_ROLE_NOT_EXIST)
+        if (ROOT !in grants.getValue(ROOT)) throw FakeFailure.of(ServerError.ROOT_ROLE_NOT_EXIST)
         isEnabled = true
         changed()
     }
@@ -58,8 +58,7 @@ internal class FakeAuth {
 
     fun authenticate(user: String, password: String): String {
         if (!isEnabled) throw FakeFailure.of(ServerError.AUTH_NOT_ENABLED)
-        val known = passwords[user]
-        if (known == null || known != password) throw FakeFailure.of(ServerError.AUTH_FAILED)
+        if (passwords[user] != password) throw FakeFailure.of(ServerError.AUTH_FAILED)
         issued += 1
         val token = "token.$issued"
         tokens[token] = user
@@ -71,7 +70,6 @@ internal class FakeAuth {
     }
 
     fun addUser(name: String, password: String?) {
-        if (name.isEmpty()) throw FakeFailure.of(ServerError.USER_EMPTY)
         if (passwords.containsKey(name)) throw FakeFailure.of(ServerError.USER_ALREADY_EXISTS)
         passwords[name] = password
         grants[name] = mutableSetOf()
@@ -82,6 +80,7 @@ internal class FakeAuth {
         known(name)
         passwords -= name
         grants -= name
+        tokens.values.removeAll(setOf(name))
         changed()
     }
 
@@ -105,7 +104,6 @@ internal class FakeAuth {
     }
 
     fun addRole(name: String) {
-        if (name.isEmpty()) throw FakeFailure.of(ServerError.ROLE_EMPTY)
         if (roles.containsKey(name)) throw FakeFailure.of(ServerError.ROLE_ALREADY_EXISTS)
         roles[name] = mutableListOf()
         changed()
@@ -117,9 +115,10 @@ internal class FakeAuth {
         changed()
     }
 
-    fun permissionsOf(name: String): List<Message> = roles[name]?.toList() ?: throw FakeFailure.of(
-        ServerError.ROLE_NOT_FOUND,
-    )
+    fun permissionsOf(name: String): List<Message> {
+        val permissions = roles[name] ?: throw FakeFailure.of(ServerError.ROLE_NOT_FOUND)
+        return permissions.toList()
+    }
 
     fun grantPermission(name: String, permission: Message) {
         val permissions = roles[name] ?: throw FakeFailure.of(ServerError.ROLE_NOT_FOUND)
@@ -129,12 +128,7 @@ internal class FakeAuth {
 
     fun revokePermission(name: String, key: ByteString, end: ByteString) {
         val permissions = roles[name] ?: throw FakeFailure.of(ServerError.ROLE_NOT_FOUND)
-        val isRemoved = permissions.removeAll { permission ->
-            permission.bytes(
-                PermissionMessage.KEY,
-            ) == key &&
-                permission.bytes(PermissionMessage.RANGE_END) == end
-        }
+        val isRemoved = permissions.removeAll { permission -> rangeOf(permission) == key to end }
         if (!isRemoved) throw FakeFailure.of(ServerError.PERMISSION_NOT_GRANTED)
         changed()
     }
@@ -147,9 +141,10 @@ internal class FakeAuth {
 
     fun check(caller: Caller, key: ByteString, end: ByteString, isWrite: Boolean) {
         val user = userOf(caller) ?: return
-        if (ROOT in grants[user].orEmpty()) return
+        val granted = grants.getValue(user)
+        if (ROOT in granted) return
         val wanted = WRITE.takeIf { isWrite } ?: READ
-        val permissions = grants[user].orEmpty().flatMap { role -> roles[role].orEmpty() }
+        val permissions = granted.flatMap(roles::getValue)
         val isAllowed = permissions.any { permission ->
             covers(
                 permission = permission,
@@ -163,7 +158,7 @@ internal class FakeAuth {
 
     fun checkAdmin(caller: Caller) {
         val user = userOf(caller) ?: return
-        if (ROOT !in grants[user].orEmpty()) throw FakeFailure.of(ServerError.PERMISSION_DENIED)
+        if (ROOT !in grants.getValue(user)) throw FakeFailure.of(ServerError.PERMISSION_DENIED)
     }
 
     private fun covers(permission: Message, key: ByteString, end: ByteString, wanted: Long): Boolean {
@@ -176,6 +171,9 @@ internal class FakeAuth {
         val isEndCovered = end.size == 0 || isBelowLimit || limit == ByteString(byteArrayOf(0))
         return isTypeAllowed && isStartCovered && isEndCovered
     }
+
+    private fun rangeOf(permission: Message): Pair<ByteString, ByteString> =
+        permission.bytes(PermissionMessage.KEY) to permission.bytes(PermissionMessage.RANGE_END)
 
     private fun known(name: String): MutableSet<String> = grants[name] ?: throw FakeFailure.of(
         ServerError.USER_NOT_FOUND,

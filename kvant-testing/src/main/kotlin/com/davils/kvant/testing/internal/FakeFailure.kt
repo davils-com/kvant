@@ -19,9 +19,9 @@ package com.davils.kvant.testing.internal
 import com.davils.kvant.core.failure.ServerError
 import io.grpc.Status
 
-internal class FakeFailure(val status: Status) : RuntimeException(status.description) {
+internal class FakeFailure(val status: Status, val reason: String) : RuntimeException(reason) {
     companion object {
         fun of(error: ServerError): FakeFailure =
-            FakeFailure(Status.fromCodeValue(error.code.value).withDescription(error.text))
+            FakeFailure(Status.fromCodeValue(error.code.value).withDescription(error.text), error.text)
     }
 }

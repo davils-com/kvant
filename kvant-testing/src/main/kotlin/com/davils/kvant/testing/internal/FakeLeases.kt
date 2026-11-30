@@ -21,8 +21,6 @@ import kotlinx.io.bytestring.ByteString
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
-private const val MAX_TTL: Long = 9_000_000_000L
-
 internal class FakeLeases(private val time: TimeSource) {
     private val leases: MutableMap<Long, FakeLease> = mutableMapOf()
     private var lastId: Long = 0x7000L
@@ -30,7 +28,6 @@ internal class FakeLeases(private val time: TimeSource) {
     val ids: List<Long> get() = leases.keys.sorted()
 
     fun grant(ttl: Long, requested: Long): FakeLease {
-        if (ttl > MAX_TTL) throw FakeFailure.of(ServerError.LEASE_TTL_TOO_LARGE)
         if (leases.containsKey(requested)) throw FakeFailure.of(ServerError.LEASE_EXISTS)
         lastId += 1
         val id = requested.takeIf { it != 0L } ?: lastId

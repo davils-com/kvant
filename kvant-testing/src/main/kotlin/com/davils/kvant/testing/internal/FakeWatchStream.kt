@@ -44,7 +44,6 @@ internal class FakeWatchStream(
 ) {
     private val lock: Guard = guard()
     private val watchers: MutableMap<Long, FakeWatcher> = mutableMapOf()
-    private var lastId: Long = 0L
     private var isOpen: Boolean = true
 
     fun received(request: Message) {
@@ -67,7 +66,7 @@ internal class FakeWatchStream(
 
     private fun created(create: Message) {
         val requested = create.long(WatchCreateRequestMessage.WATCH_ID)
-        val id = requested.takeIf { it > 0L } ?: lock.locked { lastId + 1 }
+        val id = requested
         val filters = create.longs(WatchCreateRequestMessage.FILTERS)
         val watcher = FakeWatcher(
             id = id,
@@ -87,10 +86,7 @@ internal class FakeWatchStream(
         val refused = refusalOf(watcher)
         if (refused != null) return sent(canceled(id, compacted = 0L, reason = refused))
         if (start in 1L until compacted) return sent(canceled(id, compacted, reason = ""))
-        lock.locked {
-            lastId = maxOf(a = lastId, b = id)
-            watchers[id] = watcher
-        }
+        lock.locked { watchers[id] = watcher }
         sent(
             message(WatchResponseMessage) {
                 set(WatchResponseMessage.HEADER, state.header(memberId))
@@ -136,9 +132,7 @@ internal class FakeWatchStream(
         state.auth.check(caller = caller, key = watcher.key, end = watcher.end, isWrite = false)
         null
     } catch (failure: FakeFailure) {
-        failure.status.description
-            .orEmpty()
-            .removePrefix(ETCD_PREFIX)
+        failure.reason.removePrefix(ETCD_PREFIX)
     }
 
     private fun response(id: Long, events: List<Message>, isFragment: Boolean = false): Message = message(

@@ -39,23 +39,33 @@ import kotlinx.io.bytestring.ByteString
 
 private const val SORT_DESCEND: Long = 2L
 
-private val ORDERS: Map<Long, (Version?, Message) -> Int> = mapOf(
+private val ABSENT: Version = Version(
+    key = ByteString(),
+    value = ByteString(),
+    createRevision = 0L,
+    modRevision = 0L,
+    version = 0L,
+    lease = 0L,
+    isTombstone = false,
+)
+
+private val ORDERS: Map<Long, (Version, Message) -> Int> = mapOf(
     CompareMessage.CompareTarget.VERSION to { version, compare ->
-        (version?.version ?: 0L).compareTo(compare.long(CompareMessage.VERSION))
+        version.version.compareTo(compare.long(CompareMessage.VERSION))
     },
     CompareMessage.CompareTarget.CREATE to { version, compare ->
-        (version?.createRevision ?: 0L).compareTo(compare.long(CompareMessage.CREATE_REVISION))
+        version.createRevision.compareTo(compare.long(CompareMessage.CREATE_REVISION))
     },
     CompareMessage.CompareTarget.MOD to { version, compare ->
-        (version?.modRevision ?: 0L).compareTo(compare.long(CompareMessage.MOD_REVISION))
+        version.modRevision.compareTo(compare.long(CompareMessage.MOD_REVISION))
     },
     CompareMessage.CompareTarget.LEASE to { version, compare ->
-        (version?.lease ?: 0L).compareTo(compare.long(CompareMessage.LEASE))
+        version.lease.compareTo(compare.long(CompareMessage.LEASE))
     },
 )
 
-private val VALUE_ORDER: (Version?, Message) -> Int = { version, compare ->
-    Keys.compare(left = version?.value ?: ByteString(), right = compare.bytes(CompareMessage.VALUE))
+private val VALUE_ORDER: (Version, Message) -> Int = { version, compare ->
+    Keys.compare(left = version.value, right = compare.bytes(CompareMessage.VALUE))
 }
 
 private val RESULTS: Map<Long, (Int) -> Boolean> = mapOf(
@@ -129,10 +139,10 @@ internal class FakeKv(private val state: FakeState) {
 
     fun txn(request: Message, caller: Caller): Message {
         val events = mutableListOf<FakeEvent>()
-        var response: Message? = null
-        state.write { at -> response = txnAt(request = request, caller = caller, at = at, events = events) }
+        val responses = mutableListOf<Message>()
+        state.write { at -> responses += txnAt(request = request, caller = caller, at = at, events = events) }
         state.published(events)
-        return checkNotNull(response)
+        return responses.single()
     }
 
     fun compact(request: Message): Message {
@@ -144,7 +154,6 @@ internal class FakeKv(private val state: FakeState) {
 
     private fun putAt(request: Message, caller: Caller, at: Long): FakeEvent {
         val key = request.bytes(PutRequestMessage.KEY)
-        if (key.size == 0) throw FakeFailure.of(ServerError.EMPTY_KEY)
         state.auth.check(caller = caller, key = key, end = ByteString(), isWrite = true)
         val previous = state.store.latest(key, at)
         val value = previous?.value.takeIf { request.bool(PutRequestMessage.IGNORE_VALUE) }
@@ -164,7 +173,8 @@ internal class FakeKv(private val state: FakeState) {
         val end = request.bytes(DeleteRangeRequestMessage.RANGE_END)
         state.auth.check(caller = caller, key = key, end = end, isWrite = true)
         val deleted = state.store.delete(key, end, at)
-        deleted.forEach { event -> state.leases.detach(event.previous?.lease ?: 0L, event.current.key) }
+        val previous = deleted.mapNotNull(FakeEvent::previous)
+        previous.forEach { version -> state.leases.detach(version.lease, version.key) }
         return deleted
     }
 
@@ -210,11 +220,11 @@ internal class FakeKv(private val state: FakeState) {
         val end = compare.bytes(CompareMessage.RANGE_END)
         val target = compare.long(CompareMessage.TARGET)
         val found = state.store.range(key, end, at)
-        if (found.isEmpty()) return target != CompareMessage.CompareTarget.VALUE && compared(compare, null)
+        if (found.isEmpty()) return target != CompareMessage.CompareTarget.VALUE && compared(compare, ABSENT)
         return found.all { version -> compared(compare, version) }
     }
 
-    private fun compared(compare: Message, version: Version?): Boolean {
+    private fun compared(compare: Message, version: Version): Boolean {
         val ordered = ORDERS[compare.long(CompareMessage.TARGET)] ?: VALUE_ORDER
         val order = ordered(version, compare)
         val accepts = RESULTS[compare.long(CompareMessage.RESULT)] ?: NOT_EQUAL

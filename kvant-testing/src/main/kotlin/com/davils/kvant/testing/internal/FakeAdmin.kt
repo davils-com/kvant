@@ -20,6 +20,7 @@ package com.davils.kvant.testing.internal
 
 import com.davils.kore.core.annotation.DavilsInternal
 import com.davils.kvant.core.failure.ServerError
+import com.davils.kvant.core.protocol.Field
 import com.davils.kvant.core.protocol.Message
 import com.davils.kvant.core.protocol.Rpc
 import com.davils.kvant.core.protocol.Schema
@@ -28,12 +29,16 @@ import com.davils.kvant.core.protocol.schema.AlarmMemberMessage
 import com.davils.kvant.core.protocol.schema.AlarmRequestMessage
 import com.davils.kvant.core.protocol.schema.AlarmResponseMessage
 import com.davils.kvant.core.protocol.schema.ClusterService
+import com.davils.kvant.core.protocol.schema.DefragmentResponseMessage
 import com.davils.kvant.core.protocol.schema.DowngradeRequestMessage
+import com.davils.kvant.core.protocol.schema.DowngradeResponseMessage
+import com.davils.kvant.core.protocol.schema.HashKVRequestMessage
 import com.davils.kvant.core.protocol.schema.HashKVResponseMessage
 import com.davils.kvant.core.protocol.schema.LeaseGrantRequestMessage
 import com.davils.kvant.core.protocol.schema.LeaseGrantResponseMessage
 import com.davils.kvant.core.protocol.schema.LeaseLeasesResponseMessage
 import com.davils.kvant.core.protocol.schema.LeaseRevokeRequestMessage
+import com.davils.kvant.core.protocol.schema.LeaseRevokeResponseMessage
 import com.davils.kvant.core.protocol.schema.LeaseService
 import com.davils.kvant.core.protocol.schema.LeaseStatusMessage
 import com.davils.kvant.core.protocol.schema.LeaseTimeToLiveRequestMessage
@@ -44,9 +49,13 @@ import com.davils.kvant.core.protocol.schema.MemberAddResponseMessage
 import com.davils.kvant.core.protocol.schema.MemberListResponseMessage
 import com.davils.kvant.core.protocol.schema.MemberMessage
 import com.davils.kvant.core.protocol.schema.MemberPromoteRequestMessage
+import com.davils.kvant.core.protocol.schema.MemberPromoteResponseMessage
 import com.davils.kvant.core.protocol.schema.MemberRemoveRequestMessage
+import com.davils.kvant.core.protocol.schema.MemberRemoveResponseMessage
 import com.davils.kvant.core.protocol.schema.MemberUpdateRequestMessage
+import com.davils.kvant.core.protocol.schema.MemberUpdateResponseMessage
 import com.davils.kvant.core.protocol.schema.MoveLeaderRequestMessage
+import com.davils.kvant.core.protocol.schema.MoveLeaderResponseMessage
 import com.davils.kvant.core.protocol.schema.SnapshotResponseMessage
 import com.davils.kvant.core.protocol.schema.StatusResponseMessage
 import kotlinx.io.bytestring.ByteString
@@ -54,10 +63,9 @@ import java.security.MessageDigest
 import kotlin.time.DurationUnit
 
 private const val SNAPSHOT_CHUNK: Int = 4096
-private const val ALARM_ACTIVATE: Long = 1L
 private const val ALARM_DEACTIVATE: Long = 2L
 private const val UINT32_MASK: Long = 0xFFFF_FFFFL
-private const val HEADER: String = "header"
+private const val SNAPSHOT_HEADER: String = "kvant etcd in memory, snapshot\n"
 
 internal class FakeAdmin(private val state: FakeState, private val member: FakeMember) {
     private val auth: FakeAuthAdmin = FakeAuthAdmin(state, member)
@@ -68,7 +76,7 @@ internal class FakeAdmin(private val state: FakeState, private val member: FakeM
             LeaseService.LEASE_REVOKE to { request, _ -> revoked(request) },
             LeaseService.LEASE_TIME_TO_LIVE to { request, _ -> timeToLive(request) },
             LeaseService.LEASE_LEASES to { _, _ -> leases() },
-            ClusterService.MEMBER_LIST to { request, _ -> membersResponse(request.schema) },
+            ClusterService.MEMBER_LIST to { _, _ -> membersResponse() },
             ClusterService.MEMBER_ADD to { request, caller -> added(request, caller) },
             ClusterService.MEMBER_REMOVE to { request, caller -> removed(request, caller) },
             ClusterService.MEMBER_UPDATE to { request, caller -> updated(request, caller) },
@@ -76,7 +84,7 @@ internal class FakeAdmin(private val state: FakeState, private val member: FakeM
             MaintenanceService.STATUS to { _, _ -> status() },
             MaintenanceService.ALARM to { request, _ -> alarmed(request) },
             MaintenanceService.DEFRAGMENT to { _, caller -> defragmented(caller) },
-            MaintenanceService.HASH_KV to { _, _ -> hashed() },
+            MaintenanceService.HASH_KV to { request, _ -> hashed(request) },
             MaintenanceService.MOVE_LEADER to { request, caller -> movedLeader(request, caller) },
             MaintenanceService.DOWNGRADE to { request, caller -> downgraded(request, caller) },
         )
@@ -84,8 +92,10 @@ internal class FakeAdmin(private val state: FakeState, private val member: FakeM
     fun snapshot(caller: Caller): List<Message> {
         state.auth.checkAdmin(caller)
         val data = state.store.snapshot().joinToString(
-            "\n",
-        ) { version -> "${version.key.toByteArray().contentToString()}=${version.modRevision}" }
+            separator = "\n",
+            prefix = SNAPSHOT_HEADER,
+            transform = ::entryOf,
+        )
         val bytes = data.encodeToByteArray()
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
         val all = bytes + digest
@@ -118,7 +128,7 @@ internal class FakeAdmin(private val state: FakeState, private val member: FakeM
             request.long(LeaseRevokeRequestMessage.ID),
         ) ?: throw FakeFailure.of(ServerError.LEASE_NOT_FOUND)
         state.revoked(lease)
-        return headerOnly(LeaseService.LEASE_REVOKE.response, null)
+        return headerOnly(LeaseRevokeResponseMessage, LeaseRevokeResponseMessage.HEADER)
     }
 
     private fun timeToLive(request: Message): Message {
@@ -150,24 +160,16 @@ internal class FakeAdmin(private val state: FakeState, private val member: FakeM
         )
     }
 
-    private fun membersResponse(schema: Schema): Message {
-        val members = state.members.map(::memberOf)
-        if (schema === MemberAddRequestMessage) {
-            return message(MemberAddResponseMessage) {
-                set(MemberAddResponseMessage.HEADER, state.header(member.id))
-                addMessages(MemberAddResponseMessage.MEMBERS, members)
-            }
-        }
-        return message(MemberListResponseMessage) {
-            set(MemberListResponseMessage.HEADER, state.header(member.id))
-            addMessages(MemberListResponseMessage.MEMBERS, members)
-        }
-    }
+    private fun membersResponse(): Message = membersOf(
+        schema = MemberListResponseMessage,
+        header = MemberListResponseMessage.HEADER,
+        members = MemberListResponseMessage.MEMBERS,
+    )
 
     private fun added(request: Message, caller: Caller): Message {
         state.auth.checkAdmin(caller)
         val added = FakeMember(
-            id = state.members.maxOf(FakeMember::id) + 1,
+            id = state.members.map(FakeMember::id).max() + 1,
             name = "",
             peerUrls = request.strings(MemberAddRequestMessage.PEER_URLS),
             clientUrls = emptyList(),
@@ -185,7 +187,11 @@ internal class FakeAdmin(private val state: FakeState, private val member: FakeM
         state.auth.checkAdmin(caller)
         val found = memberWith(request.long(MemberRemoveRequestMessage.ID))
         state.members -= found
-        return membersOf(ClusterService.MEMBER_REMOVE.response)
+        return membersOf(
+            schema = MemberRemoveResponseMessage,
+            header = MemberRemoveResponseMessage.HEADER,
+            members = MemberRemoveResponseMessage.MEMBERS,
+        )
     }
 
     private fun updated(request: Message, caller: Caller): Message {
@@ -193,7 +199,11 @@ internal class FakeAdmin(private val state: FakeState, private val member: FakeM
         memberWith(
             request.long(MemberUpdateRequestMessage.ID),
         ).peerUrls = request.strings(MemberUpdateRequestMessage.PEER_URLS)
-        return membersOf(ClusterService.MEMBER_UPDATE.response)
+        return membersOf(
+            schema = MemberUpdateResponseMessage,
+            header = MemberUpdateResponseMessage.HEADER,
+            members = MemberUpdateResponseMessage.MEMBERS,
+        )
     }
 
     private fun promoted(request: Message, caller: Caller): Message {
@@ -201,7 +211,11 @@ internal class FakeAdmin(private val state: FakeState, private val member: FakeM
         val found = memberWith(request.long(MemberPromoteRequestMessage.ID))
         if (!found.isLearner) throw FakeFailure.of(ServerError.MEMBER_NOT_LEARNER)
         found.isLearner = false
-        return membersOf(ClusterService.MEMBER_PROMOTE.response)
+        return membersOf(
+            schema = MemberPromoteResponseMessage,
+            header = MemberPromoteResponseMessage.HEADER,
+            members = MemberPromoteResponseMessage.MEMBERS,
+        )
     }
 
     private fun status(): Message = message(StatusResponseMessage) {
@@ -219,9 +233,9 @@ internal class FakeAdmin(private val state: FakeState, private val member: FakeM
     private fun alarmed(request: Message): Message {
         val action = request.long(AlarmRequestMessage.ACTION)
         val pair = request.long(AlarmRequestMessage.MEMBER_ID) to request.long(AlarmRequestMessage.ALARM)
-        if (action == ALARM_ACTIVATE) state.alarms += pair
-        val affected = state.alarms.filter { alarm -> action != ALARM_DEACTIVATE || alarm == pair }
-        if (action == ALARM_DEACTIVATE) state.alarms -= pair
+        val isDisarming = action == ALARM_DEACTIVATE
+        val affected = state.alarms.intersect(setOf(pair).takeIf { isDisarming } ?: state.alarms.toSet()).toList()
+        if (isDisarming) state.alarms -= pair
         return message(AlarmResponseMessage) {
             set(AlarmResponseMessage.HEADER, state.header(member.id))
             addMessages(
@@ -236,39 +250,52 @@ internal class FakeAdmin(private val state: FakeState, private val member: FakeM
         }
     }
 
-    private fun hashed(): Message = message(HashKVResponseMessage) {
-        set(HashKVResponseMessage.HEADER, state.header(member.id))
-        val hash = state.store.snapshot().hashCode()
-        set(HashKVResponseMessage.HASH, hash.toLong() and UINT32_MASK)
-        set(HashKVResponseMessage.COMPACT_REVISION, state.store.compactRevision)
-        set(HashKVResponseMessage.HASH_REVISION, state.store.revision)
+    private fun hashed(request: Message): Message {
+        val store = state.store
+        val revision = request.long(HashKVRequestMessage.REVISION).takeIf { it > 0L } ?: store.revision
+        if (revision > store.revision) throw FakeFailure.of(ServerError.FUTURE_REVISION)
+        if (revision < store.compactRevision) throw FakeFailure.of(ServerError.COMPACTED)
+        val entries = store.snapshot(at = revision).joinToString(separator = "\n", transform = ::entryOf)
+        return message(HashKVResponseMessage) {
+            set(HashKVResponseMessage.HEADER, state.header(member.id))
+            set(HashKVResponseMessage.HASH, entries.hashCode().toLong() and UINT32_MASK)
+            set(HashKVResponseMessage.COMPACT_REVISION, store.compactRevision)
+            set(HashKVResponseMessage.HASH_REVISION, revision)
+        }
+    }
+
+    private fun entryOf(version: Version): String {
+        val key = version.key.toByteArray()
+        val value = version.value.toByteArray()
+        return "${key.contentToString()}@${version.modRevision}=${value.contentToString()}"
     }
 
     private fun movedLeader(request: Message, caller: Caller): Message {
         state.auth.checkAdmin(caller)
         state.leader = memberWith(request.long(MoveLeaderRequestMessage.TARGET_ID)).id
-        return headerOnly(MaintenanceService.MOVE_LEADER.response, null)
+        return headerOnly(MoveLeaderResponseMessage, MoveLeaderResponseMessage.HEADER)
     }
 
     private fun downgraded(request: Message, caller: Caller): Message {
         state.auth.checkAdmin(caller)
-        val response = MaintenanceService.DOWNGRADE.response
-        return message(response) {
-            set(response.fieldOrNull(1) ?: error(HEADER), state.header(member.id))
-            set(response.fieldOrNull(2) ?: error("version"), request.string(DowngradeRequestMessage.VERSION))
+        return message(DowngradeResponseMessage) {
+            set(DowngradeResponseMessage.HEADER, state.header(member.id))
+            set(DowngradeResponseMessage.VERSION, request.string(DowngradeRequestMessage.VERSION))
         }
     }
 
-    private fun defragmented(caller: Caller): Message = headerOnly(MaintenanceService.DEFRAGMENT.response, caller)
-
-    private fun headerOnly(schema: Schema, caller: Caller?): Message {
-        caller?.let(state.auth::checkAdmin)
-        return message(schema) { set(schema.fieldOrNull(1) ?: error(HEADER), state.header(member.id)) }
+    private fun defragmented(caller: Caller): Message {
+        state.auth.checkAdmin(caller)
+        return headerOnly(DefragmentResponseMessage, DefragmentResponseMessage.HEADER)
     }
 
-    private fun membersOf(schema: Schema): Message = message(schema) {
-        set(schema.fieldOrNull(1) ?: error(HEADER), state.header(member.id))
-        addMessages(schema.fieldOrNull(2) ?: error("members"), state.members.map(::memberOf))
+    private fun headerOnly(schema: Schema, header: Field): Message = message(schema) {
+        set(header, state.header(member.id))
+    }
+
+    private fun membersOf(schema: Schema, header: Field, members: Field): Message = message(schema) {
+        set(header, state.header(member.id))
+        addMessages(members, state.members.map(::memberOf))
     }
 
     private fun memberWith(id: Long): FakeMember =
