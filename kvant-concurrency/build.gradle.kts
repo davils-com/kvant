@@ -21,14 +21,13 @@ plugins {
 kreate {
     project {
         description = "Distributed coordination on etcd with Kvant: sessions, mutexes, read-write mutexes, " +
-            "elections, software transactional memory, barriers and queues, and the Lock and Election services " +
-            "of etcd."
+            "elections, software transactional memory, barriers, double barriers and work queues, built on the " +
+            "keys, leases and watches of etcd as its own concurrency package does."
     }
 }
 
 dependencies {
     api(project(":kvant-core"))
-    implementation(libs.grpc.api)
 }
 
 val testConfigurations: Set<String> = setOf("unitTestImplementation", "integrationTestImplementation")
