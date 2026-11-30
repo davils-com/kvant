@@ -101,6 +101,24 @@ class TransportTest : FunSpec({
         }
     }
 
+    test("a client without a certificate talks over TLS to members that ask for none or optionally for one") {
+        val pki = testPki()
+        val server = serverOf(pki, ClientAuthentication.Requested)
+        testEtcd { tls = server }.use { etcd ->
+            coroutineScope {
+                val trusting: ClientConfigurationBuilder.() -> Unit = {
+                    tls(
+                        pki.crypto,
+                    ) { trust { anchors = listOf(pki.anchor) } }
+                }
+                etcd.client(this, configure = trusting).use { client ->
+                    client.kv.write(KEY to "1")
+                    client.kv.countOf(KEY) shouldBe 1L
+                }
+            }
+        }
+    }
+
     test("a client that does not trust the members cannot reach them") {
         val pki = testPki()
         val stranger = testPki()

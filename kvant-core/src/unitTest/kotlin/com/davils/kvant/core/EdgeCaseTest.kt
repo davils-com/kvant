@@ -83,8 +83,9 @@ class EdgeCaseTest : FunSpec({
         test("assembles fragments into one response") {
             withEtcd { etcd, client ->
                 etcd.faults.fragmentWatches(1)
+                val start = client.kv.write("/start" to "0") + 1
                 val watched = async(start = CoroutineStart.UNDISPATCHED) {
-                    client.watcher.responsesOf3()
+                    client.watcher.responsesOf3(start)
                 }
                 delay(SETTLE)
                 client.kv.txn {
@@ -102,8 +103,9 @@ class EdgeCaseTest : FunSpec({
         test("refuses a response assembled beyond its limit") {
             withEtcd(configure = { limits { maxFragmentEvents = 2 } }) { etcd, client ->
                 etcd.faults.fragmentWatches(1)
+                val start = client.kv.write("/start" to "0") + 1
                 val watched = async(start = CoroutineStart.UNDISPATCHED) {
-                    shouldThrow<EtcdException> { client.watcher.responsesOf3() }
+                    shouldThrow<EtcdException> { client.watcher.responsesOf3(start) }
                 }
                 delay(SETTLE)
                 client.kv.txn {
@@ -315,8 +317,37 @@ class EdgeCaseTest : FunSpec({
             }
         }
 
+        test("that expired is renewed when etcd refuses to create a watch with it") {
+            withEtcd { etcd, admin ->
+                admin.enableAuthentication()
+                coroutineScope {
+                    etcd.client(this) { password("root", SecretText.of("root")) }.use { root ->
+                        val revision = root.kv.write(KEY to "1")
+                        etcd.faults.expireTokens()
+                        val events = root.watcher.eventsOf(KEY, count = 1) { startRevision = revision }
+                        events.onlyValue shouldBe "1"
+                    }
+                }
+            }
+        }
+
+        test("that went stale while the member was checked is exchanged again") {
+            withEtcd { etcd, admin ->
+                admin.enableAuthentication()
+                coroutineScope {
+                    etcd.client(this) { password("root", SecretText.of("root")) }.use { root ->
+                        etcd.faults.fail(ServerError.INVALID_AUTH_TOKEN, method = STATUS)
+                        root.kv.write(KEY to "1")
+                        root.kv.countOf(KEY) shouldBe 1L
+                    }
+                }
+            }
+        }
+
         test("that went stale without one is retried") {
             withEtcd { etcd, client ->
+                etcd.faults.fail(ServerError.INVALID_AUTH_TOKEN, method = STATUS)
+                client.kv.countOf(KEY) shouldBe 0L
                 etcd.faults.fail(ServerError.INVALID_AUTH_TOKEN, method = RANGE)
                 client.kv.countOf(KEY) shouldBe 0L
             }
@@ -431,7 +462,10 @@ class EdgeCaseTest : FunSpec({
     }
 })
 
-private suspend fun Watcher.responsesOf3(): List<WatchResponse> {
-    val responses = watch("/f/".bytes) { prefix() }
+private suspend fun Watcher.responsesOf3(start: Long): List<WatchResponse> {
+    val responses = watch("/f/".bytes) {
+        prefix()
+        startRevision = start
+    }
     return responses.take(1).toList()
 }
