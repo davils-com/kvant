@@ -25,6 +25,7 @@ plugins {
 }
 
 val isRoot: Boolean = path == ":"
+val inspectionFailScore: Int = 80
 
 kreate {
     assurance {
@@ -44,6 +45,18 @@ kreate {
             expires = "2027-05-16"
         }
 
+        ignore("LOW_SCORECARD") {
+            reason = "PerfMark is the tracing API of grpc-java; without an agent its calls do nothing."
+            module = "io.perfmark:perfmark-api"
+            expires = "2027-05-30"
+        }
+
+        ignore("SUSPICIOUS_VERSION") {
+            reason = "Guava publishes this empty artifact on purpose, so that listenablefuture never lands twice on a classpath."
+            module = "com.google.guava:listenablefuture"
+            expires = "2027-05-30"
+        }
+
         baseline {
             maxSeverity = Severity.LOW
             failOnStale = true
@@ -56,6 +69,7 @@ kreate {
         inspection {
             enabled = true
             failOnRisk = true
+            failScore = inspectionFailScore
         }
 
         trust {
