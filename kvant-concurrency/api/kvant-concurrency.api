@@ -1,0 +1,212 @@
+public final class com/davils/kvant/concurrency/CoordinationException : java/lang/RuntimeException {
+	public fun <init> (Lcom/davils/kvant/concurrency/CoordinationFailure;)V
+	public final fun getFailure ()Lcom/davils/kvant/concurrency/CoordinationFailure;
+}
+
+public abstract interface com/davils/kvant/concurrency/CoordinationFailure {
+}
+
+public final class com/davils/kvant/concurrency/CoordinationFailure$AttemptsExhausted : com/davils/kvant/concurrency/CoordinationFailure {
+	public static final field INSTANCE Lcom/davils/kvant/concurrency/CoordinationFailure$AttemptsExhausted;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/concurrency/CoordinationFailure$NotLeader : com/davils/kvant/concurrency/CoordinationFailure {
+	public static final field INSTANCE Lcom/davils/kvant/concurrency/CoordinationFailure$NotLeader;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/concurrency/CoordinationFailure$SessionExpired : com/davils/kvant/concurrency/CoordinationFailure {
+	public static final field INSTANCE Lcom/davils/kvant/concurrency/CoordinationFailure$SessionExpired;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/concurrency/Session {
+	public final fun awaitDone (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun close (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getLease ()J
+	public final fun getNamespace ()Lcom/davils/kvant/core/namespace/Namespace;
+	public final fun getTtl-UwyO8pc ()J
+	public final fun isDone ()Z
+	public final fun orphan ()V
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/concurrency/SessionBuilder : com/davils/kore/core/dsl/ValidatingBuilder {
+	public static final field Companion Lcom/davils/kvant/concurrency/SessionBuilder$Companion;
+	public synthetic fun assemble ()Lcom/davils/kore/core/validation/Validatable;
+	protected fun assemble ()Lcom/davils/kvant/concurrency/SessionSettings;
+	public final fun getCloseTimeout-UwyO8pc ()J
+	public final fun getLease ()J
+	protected fun getSubject ()Ljava/lang/String;
+	public final fun getTtl-UwyO8pc ()J
+	public final fun setCloseTimeout-LRDsOJo (J)V
+	public final fun setLease (J)V
+	public final fun setTtl-LRDsOJo (J)V
+}
+
+public final class com/davils/kvant/concurrency/SessionBuilder$Companion {
+	public final fun getDEFAULT_CLOSE_TIMEOUT-UwyO8pc ()J
+	public final fun getDEFAULT_TTL-UwyO8pc ()J
+	public final fun getMAX_CLOSE_TIMEOUT-UwyO8pc ()J
+	public final fun getMAX_TTL-UwyO8pc ()J
+	public final fun getMIN_TTL-UwyO8pc ()J
+}
+
+public final class com/davils/kvant/concurrency/SessionSettings : com/davils/kore/core/validation/Validatable {
+	public final fun getCloseTimeout-UwyO8pc ()J
+	public final fun getLease ()J
+	public final fun getTtl-UwyO8pc ()J
+	public fun toString ()Ljava/lang/String;
+	public fun validate (Lcom/davils/kore/core/validation/ValidationScope;)V
+}
+
+public final class com/davils/kvant/concurrency/SessionsKt {
+	public static final fun session (Lcom/davils/kvant/core/namespace/Namespace;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun session$default (Lcom/davils/kvant/core/namespace/Namespace;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class com/davils/kvant/concurrency/election/Election {
+	public final fun campaign (Lkotlinx/io/bytestring/ByteString;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun isLeader ()Z
+	public final fun leader (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun observe ()Lkotlinx/coroutines/flow/Flow;
+	public final fun proclaim (Lkotlinx/io/bytestring/ByteString;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun resign (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/concurrency/election/ElectionsKt {
+	public static final fun election (Lcom/davils/kvant/concurrency/Session;Ljava/lang/String;)Lcom/davils/kvant/concurrency/election/Election;
+}
+
+public final class com/davils/kvant/concurrency/election/Leader {
+	public static final field Companion Lcom/davils/kvant/concurrency/election/Leader$Companion;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getKey ()Lkotlinx/io/bytestring/ByteString;
+	public final fun getRevision ()J
+	public final fun getValue ()Lkotlinx/io/bytestring/ByteString;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/concurrency/lock/EtcdMutex {
+	public final fun getKey ()Lkotlinx/io/bytestring/ByteString;
+	public final fun getRevision ()J
+	public final fun isHeld ()Z
+	public final fun lock (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun toString ()Ljava/lang/String;
+	public final fun tryLock (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun unlock (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/davils/kvant/concurrency/lock/EtcdReadWriteMutex {
+	public final fun getRevision ()J
+	public final fun readLock (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun toString ()Ljava/lang/String;
+	public final fun unlock (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun writeLock (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/davils/kvant/concurrency/lock/LocksKt {
+	public static final fun isHeld (Lcom/davils/kvant/core/txn/ConditionsBuilder;Lcom/davils/kvant/concurrency/lock/EtcdMutex;)V
+	public static final fun mutex (Lcom/davils/kvant/concurrency/Session;Ljava/lang/String;)Lcom/davils/kvant/concurrency/lock/EtcdMutex;
+	public static final fun readWriteMutex (Lcom/davils/kvant/concurrency/Session;Ljava/lang/String;)Lcom/davils/kvant/concurrency/lock/EtcdReadWriteMutex;
+	public static final fun withLock (Lcom/davils/kvant/concurrency/lock/EtcdMutex;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/davils/kvant/concurrency/recipe/Barrier {
+	public final fun await (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun hold (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun release (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/concurrency/recipe/DoubleBarrier {
+	public static final field READY Ljava/lang/String;
+	public static final field WAITERS Ljava/lang/String;
+	public final fun enter (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getCount ()I
+	public final fun leave (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/concurrency/recipe/PriorityWorkQueue {
+	public static final field Companion Lcom/davils/kvant/concurrency/recipe/PriorityWorkQueue$Companion;
+	public static final field MAX_PRIORITY I
+	public final fun dequeue (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun enqueue (Lkotlinx/io/bytestring/ByteString;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/concurrency/recipe/PriorityWorkQueue$Companion {
+}
+
+public final class com/davils/kvant/concurrency/recipe/RecipesKt {
+	public static final fun barrier (Lcom/davils/kvant/core/namespace/Namespace;Ljava/lang/String;)Lcom/davils/kvant/concurrency/recipe/Barrier;
+	public static final fun doubleBarrier (Lcom/davils/kvant/concurrency/Session;Ljava/lang/String;I)Lcom/davils/kvant/concurrency/recipe/DoubleBarrier;
+	public static final fun priorityWorkQueue (Lcom/davils/kvant/core/namespace/Namespace;Ljava/lang/String;)Lcom/davils/kvant/concurrency/recipe/PriorityWorkQueue;
+	public static final fun workQueue (Lcom/davils/kvant/core/namespace/Namespace;Ljava/lang/String;)Lcom/davils/kvant/concurrency/recipe/WorkQueue;
+}
+
+public final class com/davils/kvant/concurrency/recipe/WorkQueue {
+	public final fun dequeue (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun enqueue (Lkotlinx/io/bytestring/ByteString;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/concurrency/stm/Isolation : java/lang/Enum {
+	public static final field READ_COMMITTED Lcom/davils/kvant/concurrency/stm/Isolation;
+	public static final field REPEATABLE_READS Lcom/davils/kvant/concurrency/stm/Isolation;
+	public static final field SERIALIZABLE Lcom/davils/kvant/concurrency/stm/Isolation;
+	public static final field SERIALIZABLE_SNAPSHOT Lcom/davils/kvant/concurrency/stm/Isolation;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/davils/kvant/concurrency/stm/Isolation;
+	public static fun values ()[Lcom/davils/kvant/concurrency/stm/Isolation;
+}
+
+public final class com/davils/kvant/concurrency/stm/StmBuilder : com/davils/kore/core/dsl/ValidatingBuilder {
+	public static final field Companion Lcom/davils/kvant/concurrency/stm/StmBuilder$Companion;
+	public static final field DEFAULT_MAX_ATTEMPTS I
+	public static final field MAX_ATTEMPTS I
+	public static final field MAX_PREFETCH I
+	public synthetic fun assemble ()Lcom/davils/kore/core/validation/Validatable;
+	protected fun assemble ()Lcom/davils/kvant/concurrency/stm/StmSettings;
+	public final fun getIsolation ()Lcom/davils/kvant/concurrency/stm/Isolation;
+	public final fun getMaxAttempts ()I
+	protected fun getSubject ()Ljava/lang/String;
+	public final fun prefetch ([Lkotlinx/io/bytestring/ByteString;)V
+	public final fun setIsolation (Lcom/davils/kvant/concurrency/stm/Isolation;)V
+	public final fun setMaxAttempts (I)V
+}
+
+public final class com/davils/kvant/concurrency/stm/StmBuilder$Companion {
+}
+
+public final class com/davils/kvant/concurrency/stm/StmSettings : com/davils/kore/core/validation/Validatable {
+	public final fun getIsolation ()Lcom/davils/kvant/concurrency/stm/Isolation;
+	public final fun getMaxAttempts ()I
+	public final fun getPrefetched ()Ljava/util/List;
+	public fun toString ()Ljava/lang/String;
+	public fun validate (Lcom/davils/kore/core/validation/ValidationScope;)V
+}
+
+public abstract interface com/davils/kvant/concurrency/stm/StmTransaction {
+	public abstract fun delete (Lkotlinx/io/bytestring/ByteString;)V
+	public abstract fun get (Lkotlinx/io/bytestring/ByteString;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun modRevision (Lkotlinx/io/bytestring/ByteString;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun put (Lkotlinx/io/bytestring/ByteString;Lkotlinx/io/bytestring/ByteString;J)V
+	public static synthetic fun put$default (Lcom/davils/kvant/concurrency/stm/StmTransaction;Lkotlinx/io/bytestring/ByteString;Lkotlinx/io/bytestring/ByteString;JILjava/lang/Object;)V
+}
+
+public final class com/davils/kvant/concurrency/stm/StmsKt {
+	public static final fun stm (Lcom/davils/kvant/core/namespace/Namespace;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun stm$default (Lcom/davils/kvant/core/namespace/Namespace;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
