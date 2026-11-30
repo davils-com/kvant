@@ -23,12 +23,16 @@ import com.davils.kvant.concurrency.fixture.bytes
 import com.davils.kvant.concurrency.fixture.etcdCluster
 import com.davils.kvant.concurrency.fixture.leaders
 import com.davils.kvant.concurrency.fixture.numberOf
+import com.davils.kvant.concurrency.fixture.text
 import com.davils.kvant.concurrency.fixture.valueOf
+import com.davils.kvant.concurrency.lock.EtcdMutex
 import com.davils.kvant.concurrency.lock.isHeld
 import com.davils.kvant.concurrency.lock.mutex
 import com.davils.kvant.concurrency.lock.withLock
 import com.davils.kvant.concurrency.stm.stm
 import com.davils.kvant.core.EtcdClient
+import com.davils.kvant.core.failure.EtcdException
+import com.davils.kvant.core.failure.EtcdFailure
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.datatest.withData
 import io.kotest.matchers.collections.shouldContainExactly
@@ -57,17 +61,46 @@ private fun account(index: Int): String = "/stm/${index % ACCOUNTS}"
 private suspend fun EtcdClient.fencedIncrements(scope: CoroutineScope) {
     val session = session(scope)
     val mutex = session.mutex(LOCK)
-    repeat(ROUNDS) {
-        mutex.withLock {
-            val next = numberOf(COUNTER) + 1
-            val fenced = kv.txn {
-                whenever { isHeld(mutex) }
-                then { put(key = COUNTER.bytes, value = next.toString().bytes) }
+    var done = 0
+    while (done < ROUNDS) {
+        unlessUnknown {
+            mutex.withLock {
+                fencedIncrement(mutex)
+                done += 1
             }
-            fenced.isSucceeded shouldBe true
         }
     }
     session.close()
+}
+
+private suspend fun EtcdClient.fencedIncrement(mutex: EtcdMutex) {
+    val target = numberOf(COUNTER) + 1
+    var isApplied = false
+    while (!isApplied) {
+        val read = kv.get(COUNTER.bytes)
+        val current = read.kvs.single()
+        isApplied = current.value.text.toInt() == target
+        if (!isApplied) unlessUnknown { fencedPut(mutex = mutex, revision = current.modRevision, target = target) }
+    }
+}
+
+private suspend fun EtcdClient.fencedPut(mutex: EtcdMutex, revision: Long, target: Int) {
+    val fenced = kv.txn {
+        whenever {
+            isHeld(mutex)
+            modRevision(COUNTER.bytes) eq revision
+        }
+        then { put(key = COUNTER.bytes, value = target.toString().bytes) }
+    }
+    if (!fenced.isSucceeded) numberOf(COUNTER) shouldBe target
+}
+
+private suspend fun unlessUnknown(block: suspend () -> Unit) {
+    try {
+        block()
+    } catch (expectedFailure: EtcdException) {
+        if (expectedFailure.failure !is EtcdFailure.OutcomeUnknown) throw expectedFailure
+    }
 }
 
 private suspend fun EtcdClient.transfers(worker: Int) {
