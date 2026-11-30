@@ -32,6 +32,15 @@ public sealed interface CoordinationFailure {
     }
 
     /**
+     * The mutex is not held by this contender, so nothing can be fenced by it.
+     *
+     * @since 1.0.0
+     */
+    public data object NotHeld : CoordinationFailure {
+        override fun toString(): String = "the mutex is not held"
+    }
+
+    /**
      * The campaign is not the leader, or no longer, so it cannot proclaim.
      *
      * @since 1.0.0

@@ -87,6 +87,20 @@ class ElectionTest : FunSpec({
         }
     }
 
+    test("a candidate whose session expired while it waited does not lead") {
+        withEtcd { _, client ->
+            val (first, second) = client.sessions(this, count = 2)
+            first.election(ELECTION).campaign("a".bytes)
+            val campaign = async(start = CoroutineStart.UNDISPATCHED) {
+                shouldThrow<CoordinationException> { second.election(ELECTION).campaign("b".bytes) }
+            }
+            delay(SETTLE)
+            client.leases.revoke(second.lease)
+            first.close()
+            campaign.await().failure shouldBe CoordinationFailure.SessionExpired
+        }
+    }
+
     test("a candidate that campaigns again with another value proclaims it") {
         withEtcd { _, client ->
             val session = client.session(this)

@@ -20,9 +20,12 @@ import com.davils.kvant.concurrency.Session
 import com.davils.kvant.concurrency.internal.CreatedKey
 import com.davils.kvant.concurrency.internal.EMPTY
 import com.davils.kvant.concurrency.internal.awaitEarlierDeleted
+import com.davils.kvant.concurrency.internal.checkStillOwned
 import com.davils.kvant.concurrency.internal.keyOf
 import com.davils.kvant.concurrency.internal.uniqueKey
 import com.davils.kvant.concurrency.internal.withdrawingOnFailure
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.io.bytestring.ByteString
 
 private const val READ: String = "read"
@@ -55,7 +58,7 @@ public class EtcdReadWriteMutex internal constructor(private val session: Sessio
      * @since 1.0.0
      */
     public suspend fun readLock() {
-        locked(kind = READ, awaited = keyOf(prefix, WRITE))
+        locked(kind = READ, awaited = keyOf(prefix, WRITE, ""))
     }
 
     /**
@@ -76,8 +79,8 @@ public class EtcdReadWriteMutex internal constructor(private val session: Sessio
      */
     public suspend fun unlock() {
         val current = held ?: return
+        withContext(NonCancellable) { session.namespace.kv.delete(current.key) }
         held = null
-        session.namespace.kv.delete(current.key)
     }
 
     /**
@@ -89,9 +92,12 @@ public class EtcdReadWriteMutex internal constructor(private val session: Sessio
     override fun toString(): String = "EtcdReadWriteMutex(revision=$revision)"
 
     private suspend fun locked(kind: String, awaited: ByteString) {
-        val mine = session.namespace.uniqueKey(prefix = "$prefix/$kind", value = EMPTY, lease = session.lease)
-        withdrawingOnFailure(withdraw = { session.namespace.kv.delete(mine.key) }) {
-            session.namespace.awaitEarlierDeleted(awaited, before = mine.revision - 1)
+        check(held == null) { "The mutex already holds a lock; unlock it first" }
+        val namespace = session.namespace
+        val mine = namespace.uniqueKey(prefix = "$prefix/$kind", value = EMPTY, lease = session.lease)
+        withdrawingOnFailure(withdraw = { namespace.kv.delete(mine.key) }) {
+            namespace.awaitEarlierDeleted(awaited, before = mine.revision - 1)
+            namespace.checkStillOwned(mine.key)
         }
         held = mine
     }

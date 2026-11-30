@@ -13,6 +13,13 @@ public final class com/davils/kvant/concurrency/CoordinationFailure$AttemptsExha
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/davils/kvant/concurrency/CoordinationFailure$NotHeld : com/davils/kvant/concurrency/CoordinationFailure {
+	public static final field INSTANCE Lcom/davils/kvant/concurrency/CoordinationFailure$NotHeld;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/davils/kvant/concurrency/CoordinationFailure$NotLeader : com/davils/kvant/concurrency/CoordinationFailure {
 	public static final field INSTANCE Lcom/davils/kvant/concurrency/CoordinationFailure$NotLeader;
 	public fun equals (Ljava/lang/Object;)Z

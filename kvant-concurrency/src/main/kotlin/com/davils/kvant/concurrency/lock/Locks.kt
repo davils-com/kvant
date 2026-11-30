@@ -16,6 +16,8 @@
 
 package com.davils.kvant.concurrency.lock
 
+import com.davils.kvant.concurrency.CoordinationException
+import com.davils.kvant.concurrency.CoordinationFailure
 import com.davils.kvant.concurrency.Session
 import com.davils.kvant.concurrency.internal.prefixOf
 import com.davils.kvant.core.txn.ConditionsBuilder
@@ -70,8 +72,12 @@ public suspend fun <T> EtcdMutex.withLock(block: suspend () -> T): T {
  *
  * @receiver the conditions of a transaction.
  * @param mutex the mutex, held at the moment of the call.
+ * @throws CoordinationException with [CoordinationFailure.NotHeld] if the mutex is not held, so that a transaction is
+ *   never fenced by a mutex that guards nothing.
  * @since 1.0.0
  */
 public fun ConditionsBuilder.isHeld(mutex: EtcdMutex) {
-    createRevision(mutex.key) eq mutex.revision
+    val revision = mutex.revision
+    if (revision == 0L) throw CoordinationException(CoordinationFailure.NotHeld)
+    createRevision(mutex.key) eq revision
 }

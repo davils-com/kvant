@@ -22,16 +22,19 @@ import com.davils.kvant.concurrency.Session
 import com.davils.kvant.concurrency.internal.CreatedKey
 import com.davils.kvant.concurrency.internal.awaitEarlierDeleted
 import com.davils.kvant.concurrency.internal.awaitPut
+import com.davils.kvant.concurrency.internal.checkStillOwned
 import com.davils.kvant.concurrency.internal.firstAt
 import com.davils.kvant.concurrency.internal.keyOf
 import com.davils.kvant.concurrency.internal.leaseName
 import com.davils.kvant.concurrency.internal.oldest
 import com.davils.kvant.concurrency.internal.withdrawingOnFailure
 import com.davils.kvant.core.watch.WatchEventType
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.transform
+import kotlinx.coroutines.withContext
 import kotlinx.io.bytestring.ByteString
 
 /**
@@ -66,19 +69,21 @@ public class Election internal constructor(private val session: Session, prefix:
      * @since 1.0.0
      */
     public suspend fun campaign(value: ByteString) {
-        val result = session.namespace.kv.txn {
-            whenever { createRevision(key) eq 0L }
-            then { put(key = key, value = value) { lease = session.lease } }
-            otherwise { get(key) }
-        }
-        val existing = result.takeUnless { it.isSucceeded }?.firstAt(index = 0)
-        val revision = existing?.createRevision ?: result.header.revision
-        val candidate = CreatedKey(key, revision)
-        withdrawingOnFailure(withdraw = { session.namespace.kv.delete(key) }) {
+        val namespace = session.namespace
+        lead = withdrawingOnFailure(withdraw = { namespace.kv.delete(key) }) {
+            val result = namespace.kv.txn {
+                whenever { createRevision(key) eq 0L }
+                then { put(key = key, value = value) { lease = session.lease } }
+                otherwise { get(key) }
+            }
+            val existing = result.takeUnless { it.isSucceeded }?.firstAt(index = 0)
+            val revision = existing?.createRevision ?: result.header.revision
+            val candidate = CreatedKey(key, revision)
             if (existing != null && existing.value != value) proclaimed(candidate, value)
-            session.namespace.awaitEarlierDeleted(candidates, before = revision - 1)
+            namespace.awaitEarlierDeleted(candidates, before = revision - 1)
+            namespace.checkStillOwned(key)
+            candidate
         }
-        lead = candidate
     }
 
     /**
@@ -102,11 +107,13 @@ public class Election internal constructor(private val session: Session, prefix:
      */
     public suspend fun resign() {
         val current = lead ?: return
-        lead = null
-        session.namespace.kv.txn {
-            whenever { createRevision(current.key) eq current.revision }
-            then { delete(current.key) }
+        withContext(NonCancellable) {
+            session.namespace.kv.txn {
+                whenever { createRevision(current.key) eq current.revision }
+                then { delete(current.key) }
+            }
         }
+        lead = null
     }
 
     /**

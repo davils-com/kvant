@@ -37,6 +37,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
 
 private const val ITEM: String = "/item"
@@ -76,7 +77,7 @@ class RecipeTest : FunSpec({
             shouldThrow<IllegalArgumentException> { session.doubleBarrier("/d", count = 0) }
             shouldThrow<IllegalArgumentException> { session.doubleBarrier("/d", count = 65_537) }
             client.kv.put(key = "/late/ready".bytes, value = "".bytes)
-            session.doubleBarrier("/late", count = 2).enter()
+            withTimeoutOrNull(SETTLE) { session.doubleBarrier("/late", count = 2).enter() } shouldBe null
         }
     }
 

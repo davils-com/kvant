@@ -23,6 +23,7 @@ import com.davils.kvant.concurrency.internal.awaitDeleted
 import com.davils.kvant.concurrency.internal.awaitPut
 import com.davils.kvant.concurrency.internal.keyOf
 import com.davils.kvant.concurrency.internal.uniqueKey
+import com.davils.kvant.concurrency.internal.withdrawingOnFailure
 import com.davils.kvant.core.kv.SortOrder
 import com.davils.kvant.core.kv.SortTarget
 
@@ -54,15 +55,13 @@ public class DoubleBarrier internal constructor(
      */
     public suspend fun enter() {
         val namespace = session.namespace
-        entered = namespace.uniqueKey(prefix = "$prefix/$WAITERS", value = EMPTY, lease = session.lease)
-        val joined = namespace.kv.get(waiters) { prefix() }
-        if (joined.count >= count) {
-            namespace.kv.put(key = ready, value = EMPTY)
-            return
+        val mine = namespace.uniqueKey(prefix = "$prefix/$WAITERS", value = EMPTY, lease = session.lease)
+        withdrawingOnFailure(withdraw = { namespace.kv.delete(mine.key) }) {
+            val joined = namespace.kv.get(waiters) { prefix() }
+            if (joined.count >= count) namespace.kv.put(key = ready, value = EMPTY)
+            namespace.awaitPut(ready, mine.revision + 1)
         }
-        val readiness = namespace.kv.get(ready)
-        if (readiness.count > 0L) return
-        namespace.awaitPut(ready, readiness.header.revision + 1)
+        entered = mine
     }
 
     /**

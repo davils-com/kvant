@@ -26,6 +26,7 @@ public enum class Isolation(
     internal val isPinned: Boolean,
     internal val isReadChecked: Boolean,
     internal val isWriteChecked: Boolean,
+    internal val isAlwaysValidated: Boolean = false,
 ) {
     /**
      * Reads see one revision of the store, and the transaction commits only if neither the keys it read nor the keys
@@ -48,7 +49,7 @@ public enum class Isolation(
      *
      * @since 1.0.0
      */
-    REPEATABLE_READS(isPinned = false, isReadChecked = true, isWriteChecked = false),
+    REPEATABLE_READS(isPinned = false, isReadChecked = true, isWriteChecked = false, isAlwaysValidated = true),
 
     /**
      * Each key is read once at the latest revision, and the transaction always commits.

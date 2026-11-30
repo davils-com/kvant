@@ -60,6 +60,19 @@ class StmTest : FunSpec({
         }
     }
 
+    test("a transaction of repeatable reads that only reads runs again when a read changed meanwhile") {
+        withEtcd { _, client ->
+            client.write("/a" to "1")
+            var attempts = 0
+            client.stm({ isolation = Isolation.REPEATABLE_READS }) {
+                attempts += 1
+                get("/a".bytes)
+                if (attempts == 1) client.write("/a" to "2")
+            }
+            attempts shouldBe 2
+        }
+    }
+
     test("a snapshot transaction runs again when a key it writes changed meanwhile") {
         withEtcd { _, client ->
             client.write("/a" to "1")

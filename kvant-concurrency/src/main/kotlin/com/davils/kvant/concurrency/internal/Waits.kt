@@ -16,6 +16,8 @@
 
 package com.davils.kvant.concurrency.internal
 
+import com.davils.kvant.concurrency.CoordinationException
+import com.davils.kvant.concurrency.CoordinationFailure
 import com.davils.kvant.core.kv.KeyValue
 import com.davils.kvant.core.kv.SortOrder
 import com.davils.kvant.core.kv.SortTarget
@@ -71,4 +73,9 @@ internal suspend fun <T> withdrawingOnFailure(withdraw: suspend () -> Unit, bloc
     } finally {
         if (!isDone) withContext(NonCancellable) { withdraw() }
     }
+}
+
+internal suspend fun Namespace.checkStillOwned(key: ByteString) {
+    val current = kv.get(key)
+    if (current.count == 0L) throw CoordinationException(CoordinationFailure.SessionExpired)
 }

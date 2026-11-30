@@ -28,6 +28,8 @@ import com.davils.kvant.concurrency.internal.withdrawingOnFailure
 import com.davils.kvant.core.kv.GetBuilder
 import com.davils.kvant.core.kv.SortOrder
 import com.davils.kvant.core.kv.SortTarget
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.io.bytestring.ByteString
 
 /**
@@ -79,9 +81,9 @@ public class EtcdMutex internal constructor(private val session: Session, prefix
      * @since 1.0.0
      */
     public suspend fun lock() {
-        val (mine, owner) = contended()
-        if (mine != owner) waited(mine)
-        held = mine
+        val contention = withdrawingOnFailure(withdraw = ::withdrawn) { contended() }
+        if (contention.mine != contention.owner) waited(contention.mine)
+        held = contention.mine
     }
 
     /**
@@ -92,13 +94,11 @@ public class EtcdMutex internal constructor(private val session: Session, prefix
      * @since 1.0.0
      */
     public suspend fun tryLock(): Boolean {
-        val (mine, owner) = contended()
-        if (mine != owner) {
-            withdrawn()
-            return false
-        }
-        held = mine
-        return true
+        val contention = withdrawingOnFailure(withdraw = ::withdrawn) { contended() }
+        val isHeld = contention.mine == contention.owner
+        if (isHeld) held = contention.mine
+        if (!isHeld && contention.isCreated) withdrawn()
+        return isHeld
     }
 
     /**
@@ -119,7 +119,7 @@ public class EtcdMutex internal constructor(private val session: Session, prefix
      */
     override fun toString(): String = "EtcdMutex(key=<${key.size} bytes>, revision=$revision)"
 
-    private suspend fun contended(): Pair<Long, Long> {
+    private suspend fun contended(): Contention {
         val result = session.namespace.kv.txn {
             whenever { createRevision(key) eq 0L }
             then {
@@ -133,7 +133,7 @@ public class EtcdMutex internal constructor(private val session: Session, prefix
         }
         val owner = result.firstAt(index = 1).createRevision
         val mine = result.header.revision.takeIf { result.isSucceeded } ?: result.firstAt(index = 0).createRevision
-        return mine to owner
+        return Contention(mine = mine, owner = owner, isCreated = result.isSucceeded)
     }
 
     private suspend fun waited(mine: Long) {
@@ -145,9 +145,11 @@ public class EtcdMutex internal constructor(private val session: Session, prefix
     }
 
     private suspend fun withdrawn() {
+        withContext(NonCancellable) { session.namespace.kv.delete(key) }
         held = 0L
-        session.namespace.kv.delete(key)
     }
+
+    private class Contention(val mine: Long, val owner: Long, val isCreated: Boolean)
 
     private fun GetBuilder.oldestFirst() {
         prefix()

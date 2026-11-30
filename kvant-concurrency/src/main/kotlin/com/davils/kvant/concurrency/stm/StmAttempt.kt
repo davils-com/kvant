@@ -44,7 +44,7 @@ internal class StmAttempt(private val namespace: Namespace, private val isolatio
     }
 
     suspend fun committed(): Boolean {
-        if (writes.isEmpty()) return true
+        if (writes.isEmpty() && !isolation.isAlwaysValidated) return true
         val deleted = writes.filterValues { write -> write.value == null }.keys
         val result = namespace.kv.txn {
             whenever {

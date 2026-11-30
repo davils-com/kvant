@@ -36,6 +36,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
 
 private const val LOCK: String = "/locks/a"
+private const val FENCED: String = "/fenced"
 private val SETTLE = 300.milliseconds
 
 class LockTest : FunSpec({
@@ -69,7 +70,7 @@ class LockTest : FunSpec({
                 stale.lock()
                 val guarded = client.kv.txn {
                     whenever { isHeld(stale) }
-                    then { put(key = "/fenced".bytes, value = "1".bytes) }
+                    then { put(key = FENCED.bytes, value = "1".bytes) }
                 }
                 guarded.isSucceeded shouldBe true
                 val revision = stale.revision
@@ -77,9 +78,35 @@ class LockTest : FunSpec({
                 second.mutex(LOCK).lock()
                 val late = client.kv.txn {
                     whenever { createRevision(stale.key) eq revision }
-                    then { put(key = "/fenced".bytes, value = "2".bytes) }
+                    then { put(key = FENCED.bytes, value = "2".bytes) }
                 }
                 late.isSucceeded shouldBe false
+            }
+        }
+
+        test("that is not held fences nothing") {
+            withEtcd { _, client ->
+                val mutex = client.session(this).mutex(LOCK)
+                val failure = shouldThrow<CoordinationException> {
+                    client.kv.txn {
+                        whenever { isHeld(mutex) }
+                        then { put(key = FENCED.bytes, value = "1".bytes) }
+                    }
+                }
+                failure.failure shouldBe CoordinationFailure.NotHeld
+                client.countOf(FENCED) shouldBe 0L
+            }
+        }
+
+        test("leaves the waiting contender of its session in place when a try fails") {
+            withEtcd { _, client ->
+                val (first, second) = client.sessions(this, count = 2)
+                first.mutex(LOCK).lock()
+                val waiting = async(start = CoroutineStart.UNDISPATCHED) { second.mutex(LOCK).lock() }
+                delay(SETTLE)
+                second.mutex(LOCK).tryLock() shouldBe false
+                client.countOf(LOCK) shouldBe 2L
+                waiting.cancel()
             }
         }
 
@@ -161,6 +188,22 @@ class LockTest : FunSpec({
                 reader.unlock()
                 reader.unlock()
                 reader.toString() shouldContain "revision=0"
+            }
+        }
+
+        test("holds one lock at a time and fails a reader whose session expired while it waited") {
+            withEtcd { _, client ->
+                val (first, second) = client.sessions(this, count = 2)
+                val writer = first.readWriteMutex(LOCK)
+                writer.writeLock()
+                shouldThrow<IllegalStateException> { writer.readLock() }
+                val reader = async(start = CoroutineStart.UNDISPATCHED) {
+                    shouldThrow<CoordinationException> { second.readWriteMutex(LOCK).readLock() }
+                }
+                delay(SETTLE)
+                client.leases.revoke(second.lease)
+                writer.unlock()
+                reader.await().failure shouldBe CoordinationFailure.SessionExpired
             }
         }
 

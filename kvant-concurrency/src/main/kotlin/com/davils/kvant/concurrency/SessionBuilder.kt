@@ -43,7 +43,8 @@ public class SessionBuilder internal constructor() : ValidatingBuilder<SessionSe
         }
 
     /**
-     * A lease the session takes over instead of granting its own, or `0` to grant one.
+     * A lease the session takes over instead of granting its own, or `0` to grant one. A session that takes over the
+     * lease of another live session holds the same locks and candidacies as that session.
      *
      * @since 1.0.0
      */

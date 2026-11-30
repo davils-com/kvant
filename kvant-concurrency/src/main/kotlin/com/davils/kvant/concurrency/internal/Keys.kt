@@ -49,9 +49,11 @@ internal suspend fun Namespace.uniqueKey(prefix: String, value: ByteString, leas
     while (true) {
         val suffix = SecureEntropy.nextLong().toULong()
         val key = keyOf(prefix, suffix.toString(HEX))
-        val result = kv.txn {
-            whenever { createRevision(key) eq 0L }
-            then { put(key = key, value = value) { this.lease = lease } }
+        val result = withdrawingOnFailure(withdraw = { kv.delete(key) }) {
+            kv.txn {
+                whenever { createRevision(key) eq 0L }
+                then { put(key = key, value = value) { this.lease = lease } }
+            }
         }
         if (result.isSucceeded) return CreatedKey(key, result.header.revision)
     }
