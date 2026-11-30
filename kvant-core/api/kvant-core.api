@@ -1,0 +1,2176 @@
+public final class com/davils/kvant/core/ClientViolationCodes {
+	public static final field INSTANCE Lcom/davils/kvant/core/ClientViolationCodes;
+	public final fun getCREDENTIAL_OVER_PLAINTEXT-J_S2PC0 ()Ljava/lang/String;
+	public final fun getINSECURE_TRANSPORT-J_S2PC0 ()Ljava/lang/String;
+	public final fun getINVALID_DURATION-J_S2PC0 ()Ljava/lang/String;
+	public final fun getINVALID_ENDPOINT-J_S2PC0 ()Ljava/lang/String;
+	public final fun getINVALID_LIMIT-J_S2PC0 ()Ljava/lang/String;
+	public final fun getINVALID_NAME-J_S2PC0 ()Ljava/lang/String;
+	public final fun getINVALID_REQUEST-J_S2PC0 ()Ljava/lang/String;
+	public final fun getINVALID_TLS-J_S2PC0 ()Ljava/lang/String;
+	public final fun getNOT_SUPPORTED-J_S2PC0 ()Ljava/lang/String;
+	public final fun getREQUEST_TOO_LARGE-J_S2PC0 ()Ljava/lang/String;
+	public final fun getTOO_MANY_CALLS-J_S2PC0 ()Ljava/lang/String;
+	public final fun getTOO_MANY_WATCHES-J_S2PC0 ()Ljava/lang/String;
+	public final fun getTRANSACTION_TOO_LARGE-J_S2PC0 ()Ljava/lang/String;
+	public final fun getVERSION_TOO_OLD-J_S2PC0 ()Ljava/lang/String;
+}
+
+public abstract interface com/davils/kvant/core/EtcdClient : com/davils/kvant/core/namespace/Namespace, java/lang/AutoCloseable {
+	public abstract fun close ()V
+	public abstract fun getAuth ()Lcom/davils/kvant/core/auth/Auth;
+	public abstract fun getCluster ()Lcom/davils/kvant/core/cluster/Cluster;
+	public abstract fun getConfiguration ()Lcom/davils/kvant/core/config/ClientConfiguration;
+	public abstract fun getEndpoints ()Ljava/util/List;
+	public abstract fun getMaintenance ()Lcom/davils/kvant/core/maintenance/Maintenance;
+	public abstract fun healthIndicator ()Lcom/davils/kollect/core/health/HealthIndicator;
+	public abstract fun isClosed ()Z
+	public abstract fun shutdown (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/davils/kvant/core/EtcdClientsKt {
+	public static final fun etcdClient (Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/CoroutineDispatcher;Lkotlin/jvm/functions/Function1;)Lcom/davils/kvant/core/EtcdClient;
+	public static synthetic fun etcdClient$default (Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/CoroutineDispatcher;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/davils/kvant/core/EtcdClient;
+}
+
+public final class com/davils/kvant/core/Limits {
+	public static final field DEFAULT_MAX_FRAGMENT_EVENTS I
+	public static final field DEFAULT_MAX_REQUEST_BYTES I
+	public static final field DEFAULT_MAX_RESPONSE_BYTES I
+	public static final field DEFAULT_MAX_SNAPSHOT_BYTES J
+	public static final field DEFAULT_MAX_TRANSACTION_OPERATIONS I
+	public static final field DEFAULT_MAX_WATCHES_PER_STREAM I
+	public static final field DEFAULT_WATCH_BUFFER I
+	public static final field INSTANCE Lcom/davils/kvant/core/Limits;
+	public static final field MAX_CLIENT_NAME_LENGTH I
+	public static final field MAX_ENDPOINTS I
+	public static final field MAX_ENDPOINT_LENGTH I
+	public static final field MAX_FRAGMENT_EVENTS I
+	public static final field MAX_IO_THREADS I
+	public static final field MAX_LEASE_TTL_SECONDS J
+	public static final field MAX_NAME_LENGTH I
+	public static final field MAX_REQUEST_BYTES I
+	public static final field MAX_RESPONSE_BYTES I
+	public static final field MAX_SNAPSHOT_BYTES J
+	public static final field MAX_TOKEN_LENGTH I
+	public static final field MAX_TRANSACTION_DEPTH I
+	public static final field MAX_TRANSACTION_OPERATIONS I
+	public static final field MAX_WATCHES_PER_STREAM I
+	public static final field MAX_WATCH_BUFFER I
+	public static final field MIN_KEEPALIVE_MILLIS J
+}
+
+public abstract interface com/davils/kvant/core/auth/Auth {
+	public abstract fun disable (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun enable (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getRoles ()Lcom/davils/kvant/core/auth/Roles;
+	public abstract fun getUsers ()Lcom/davils/kvant/core/auth/Users;
+	public abstract fun status (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/davils/kvant/core/auth/AuthStatus {
+	public static final field PRIME I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getRevision ()J
+	public fun hashCode ()I
+	public final fun isEnabled ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/auth/Permission {
+	public static final field PRIME I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getKey ()Lkotlinx/io/bytestring/ByteString;
+	public final fun getRangeEnd ()Lkotlinx/io/bytestring/ByteString;
+	public final fun getType ()Lcom/davils/kvant/core/auth/PermissionType;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/auth/PermissionBuilder {
+	public final fun fromKey ()V
+	public final fun prefix ()V
+	public final fun range (Lkotlinx/io/bytestring/ByteString;)V
+}
+
+public final class com/davils/kvant/core/auth/PermissionType : java/lang/Enum {
+	public static final field Companion Lcom/davils/kvant/core/auth/PermissionType$Companion;
+	public static final field READ Lcom/davils/kvant/core/auth/PermissionType;
+	public static final field READWRITE Lcom/davils/kvant/core/auth/PermissionType;
+	public static final field WRITE Lcom/davils/kvant/core/auth/PermissionType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getNumber ()I
+	public static fun valueOf (Ljava/lang/String;)Lcom/davils/kvant/core/auth/PermissionType;
+	public static fun values ()[Lcom/davils/kvant/core/auth/PermissionType;
+}
+
+public abstract interface com/davils/kvant/core/auth/Roles {
+	public abstract fun add (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun delete (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun grantPermission (Ljava/lang/String;Lcom/davils/kvant/core/auth/PermissionType;Lkotlinx/io/bytestring/ByteString;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun grantPermission$default (Lcom/davils/kvant/core/auth/Roles;Ljava/lang/String;Lcom/davils/kvant/core/auth/PermissionType;Lkotlinx/io/bytestring/ByteString;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun list (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun permissions (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun revokePermission (Ljava/lang/String;Lkotlinx/io/bytestring/ByteString;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun revokePermission$default (Lcom/davils/kvant/core/auth/Roles;Ljava/lang/String;Lkotlinx/io/bytestring/ByteString;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public abstract interface com/davils/kvant/core/auth/Users {
+	public abstract fun add (Ljava/lang/String;Lcom/davils/krypt/core/SecretText;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun changePassword (Ljava/lang/String;Lcom/davils/krypt/core/SecretText;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun delete (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun grantRole (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun list (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun revokeRole (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun roles (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface com/davils/kvant/core/cluster/Cluster {
+	public abstract fun addMember (Ljava/util/List;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun addMember$default (Lcom/davils/kvant/core/cluster/Cluster;Ljava/util/List;ZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun members (ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun members$default (Lcom/davils/kvant/core/cluster/Cluster;ZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun promoteMember (JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun removeMember (JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun updateMember (JLjava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/davils/kvant/core/cluster/Member {
+	public static final field PRIME I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getClientUrls ()Ljava/util/List;
+	public final fun getId ()J
+	public final fun getName ()Ljava/lang/String;
+	public final fun getPeerUrls ()Ljava/util/List;
+	public fun hashCode ()I
+	public final fun isLearner ()Z
+	public final fun isStarted ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/cluster/MemberAddResult {
+	public static final field PRIME I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMember ()Lcom/davils/kvant/core/cluster/Member;
+	public final fun getMembers ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/config/ClientConfiguration : com/davils/kore/core/validation/Validatable {
+	public final fun getAuthentication ()Lcom/davils/kvant/core/security/Authentication;
+	public final fun getDiscovery ()Lcom/davils/kvant/core/endpoint/Discovery;
+	public final fun getIoThreads ()I
+	public final fun getLimits ()Lcom/davils/kvant/core/config/LimitSettings;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getNamespace ()Lkotlinx/io/bytestring/ByteString;
+	public final fun getResilience ()Lcom/davils/kvant/core/config/Resilience;
+	public final fun getSelection ()Lcom/davils/kvant/core/endpoint/EndpointSelection;
+	public final fun getTelemetry ()Lcom/davils/kvant/core/telemetry/Telemetry;
+	public final fun getThreadFactory ()Ljava/util/concurrent/ThreadFactory;
+	public final fun getTimeouts ()Lcom/davils/kvant/core/config/Timeouts;
+	public final fun getTls ()Lcom/davils/kvant/core/security/TransportSecurity$Tls;
+	public final fun getVersion ()Lcom/davils/kvant/core/config/VersionPolicy;
+	public final fun isInsecureTransportAllowed ()Z
+	public final fun isLeaderRequired ()Z
+	public fun toString ()Ljava/lang/String;
+	public fun validate (Lcom/davils/kore/core/validation/ValidationScope;)V
+}
+
+public final class com/davils/kvant/core/config/ClientConfigurationBuilder : com/davils/kore/core/dsl/ValidatingBuilder {
+	public static final field Companion Lcom/davils/kvant/core/config/ClientConfigurationBuilder$Companion;
+	public static final field DEFAULT_IO_THREADS I
+	public static final field DEFAULT_NAME Ljava/lang/String;
+	public synthetic fun assemble ()Lcom/davils/kore/core/validation/Validatable;
+	protected fun assemble ()Lcom/davils/kvant/core/config/ClientConfiguration;
+	public final fun certificate ()V
+	public final fun discovery (Lkotlin/jvm/functions/Function1;)V
+	public final fun endpoints ([Ljava/lang/String;)V
+	public final fun getAuthentication ()Lcom/davils/kvant/core/security/Authentication;
+	public final fun getChannelOpener ()Lcom/davils/kvant/core/protocol/ChannelOpener;
+	public final fun getIoThreads ()I
+	public final fun getName ()Ljava/lang/String;
+	public final fun getNamespace ()Lkotlinx/io/bytestring/ByteString;
+	public final fun getSelection ()Lcom/davils/kvant/core/endpoint/EndpointSelection;
+	protected fun getSubject ()Ljava/lang/String;
+	public final fun getThreadFactory ()Ljava/util/concurrent/ThreadFactory;
+	public final fun insecureTransport ()V
+	public final fun isLeaderRequired ()Z
+	public final fun limits (Lkotlin/jvm/functions/Function1;)V
+	public final fun namespace (Ljava/lang/String;)V
+	public final fun password (Ljava/lang/String;Lcom/davils/krypt/core/SecretText;)V
+	public final fun resilience (Lkotlin/jvm/functions/Function1;)V
+	public final fun setAuthentication (Lcom/davils/kvant/core/security/Authentication;)V
+	public final fun setChannelOpener (Lcom/davils/kvant/core/protocol/ChannelOpener;)V
+	public final fun setIoThreads (I)V
+	public final fun setLeaderRequired (Z)V
+	public final fun setName (Ljava/lang/String;)V
+	public final fun setNamespace (Lkotlinx/io/bytestring/ByteString;)V
+	public final fun setSelection (Lcom/davils/kvant/core/endpoint/EndpointSelection;)V
+	public final fun setThreadFactory (Ljava/util/concurrent/ThreadFactory;)V
+	public final fun telemetry (Lkotlin/jvm/functions/Function1;)V
+	public final fun timeouts (Lkotlin/jvm/functions/Function1;)V
+	public final fun tls (Lcom/davils/krypt/primitive/Crypto;Lkotlin/jvm/functions/Function1;)V
+	public final fun tls (Lcom/davils/krypt/tls/TlsContext;)V
+	public final fun token (Lcom/davils/krypt/core/SecretText;)V
+	public final fun version (Lkotlin/jvm/functions/Function1;)V
+}
+
+public final class com/davils/kvant/core/config/ClientConfigurationBuilder$Companion {
+}
+
+public final class com/davils/kvant/core/config/LimitSettings : com/davils/kore/core/validation/Validatable {
+	public final fun getMaxFragmentEvents ()I
+	public final fun getMaxRequestBytes ()I
+	public final fun getMaxResponseBytes ()I
+	public final fun getMaxSnapshotBytes ()J
+	public final fun getMaxTransactionOperations ()I
+	public final fun getMaxWatchesPerStream ()I
+	public final fun getWatchBuffer ()I
+	public fun toString ()Ljava/lang/String;
+	public fun validate (Lcom/davils/kore/core/validation/ValidationScope;)V
+}
+
+public final class com/davils/kvant/core/config/LimitSettingsBuilder : com/davils/kore/core/dsl/ValidatingBuilder {
+	public synthetic fun assemble ()Lcom/davils/kore/core/validation/Validatable;
+	protected fun assemble ()Lcom/davils/kvant/core/config/LimitSettings;
+	public final fun getMaxFragmentEvents ()I
+	public final fun getMaxRequestBytes ()I
+	public final fun getMaxResponseBytes ()I
+	public final fun getMaxSnapshotBytes ()J
+	public final fun getMaxTransactionOperations ()I
+	public final fun getMaxWatchesPerStream ()I
+	protected fun getSubject ()Ljava/lang/String;
+	public final fun getWatchBuffer ()I
+	public final fun setMaxFragmentEvents (I)V
+	public final fun setMaxRequestBytes (I)V
+	public final fun setMaxResponseBytes (I)V
+	public final fun setMaxSnapshotBytes (J)V
+	public final fun setMaxTransactionOperations (I)V
+	public final fun setMaxWatchesPerStream (I)V
+	public final fun setWatchBuffer (I)V
+}
+
+public final class com/davils/kvant/core/config/Resilience {
+	public final fun getBulkhead ()Lcom/davils/kontinuity/bulkhead/BulkheadConfig;
+	public final fun getCircuitBreaker ()Lcom/davils/kontinuity/circuitbreaker/CircuitBreakerConfig;
+	public final fun getRetry ()Lcom/davils/kontinuity/retry/RetryConfig;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/config/ResilienceBuilder {
+	public static final field Companion Lcom/davils/kvant/core/config/ResilienceBuilder$Companion;
+	public final fun bulkhead (Lkotlin/jvm/functions/Function1;)V
+	public final fun circuitBreaker (Lkotlin/jvm/functions/Function1;)V
+	public final fun getBulkhead ()Lcom/davils/kontinuity/bulkhead/BulkheadConfig;
+	public final fun getCircuitBreaker ()Lcom/davils/kontinuity/circuitbreaker/CircuitBreakerConfig;
+	public final fun getRetry ()Lcom/davils/kontinuity/retry/RetryConfig;
+	public final fun retry (Lkotlin/jvm/functions/Function1;)V
+	public final fun setBulkhead (Lcom/davils/kontinuity/bulkhead/BulkheadConfig;)V
+	public final fun setCircuitBreaker (Lcom/davils/kontinuity/circuitbreaker/CircuitBreakerConfig;)V
+	public final fun setRetry (Lcom/davils/kontinuity/retry/RetryConfig;)V
+}
+
+public final class com/davils/kvant/core/config/ResilienceBuilder$Companion {
+	public final fun getDEFAULT_RETRY ()Lcom/davils/kontinuity/retry/RetryConfig;
+}
+
+public final class com/davils/kvant/core/config/Timeouts : com/davils/kore/core/validation/Validatable {
+	public final fun getCall-UwyO8pc ()J
+	public final fun getClose-UwyO8pc ()J
+	public final fun getConnect-UwyO8pc ()J
+	public final fun getKeepAliveTime-UwyO8pc ()J
+	public final fun getKeepAliveTimeout-UwyO8pc ()J
+	public fun toString ()Ljava/lang/String;
+	public fun validate (Lcom/davils/kore/core/validation/ValidationScope;)V
+}
+
+public final class com/davils/kvant/core/config/TimeoutsBuilder : com/davils/kore/core/dsl/ValidatingBuilder {
+	public static final field Companion Lcom/davils/kvant/core/config/TimeoutsBuilder$Companion;
+	public synthetic fun assemble ()Lcom/davils/kore/core/validation/Validatable;
+	protected fun assemble ()Lcom/davils/kvant/core/config/Timeouts;
+	public final fun getCall-UwyO8pc ()J
+	public final fun getClose-UwyO8pc ()J
+	public final fun getConnect-UwyO8pc ()J
+	public final fun getKeepAliveTime-UwyO8pc ()J
+	public final fun getKeepAliveTimeout-UwyO8pc ()J
+	protected fun getSubject ()Ljava/lang/String;
+	public final fun setCall-LRDsOJo (J)V
+	public final fun setClose-LRDsOJo (J)V
+	public final fun setConnect-LRDsOJo (J)V
+	public final fun setKeepAliveTime-LRDsOJo (J)V
+	public final fun setKeepAliveTimeout-LRDsOJo (J)V
+}
+
+public final class com/davils/kvant/core/config/TimeoutsBuilder$Companion {
+	public final fun getDEFAULT_CALL-UwyO8pc ()J
+	public final fun getDEFAULT_CLOSE-UwyO8pc ()J
+	public final fun getDEFAULT_CONNECT-UwyO8pc ()J
+	public final fun getDEFAULT_KEEP_ALIVE_TIME-UwyO8pc ()J
+	public final fun getDEFAULT_KEEP_ALIVE_TIMEOUT-UwyO8pc ()J
+}
+
+public final class com/davils/kvant/core/config/VersionPolicy : com/davils/kore/core/validation/Validatable {
+	public static final field Companion Lcom/davils/kvant/core/config/VersionPolicy$Companion;
+	public final fun getMinimum ()Lcom/davils/kore/core/version/SemanticVersion;
+	public final fun isOlderRefused ()Z
+	public fun toString ()Ljava/lang/String;
+	public fun validate (Lcom/davils/kore/core/validation/ValidationScope;)V
+}
+
+public final class com/davils/kvant/core/config/VersionPolicy$Companion {
+	public final fun getSUPPORTED_MINIMUM ()Lcom/davils/kore/core/version/SemanticVersion;
+}
+
+public final class com/davils/kvant/core/config/VersionPolicyBuilder : com/davils/kore/core/dsl/ValidatingBuilder {
+	public synthetic fun assemble ()Lcom/davils/kore/core/validation/Validatable;
+	protected fun assemble ()Lcom/davils/kvant/core/config/VersionPolicy;
+	public final fun getMinimum ()Lcom/davils/kore/core/version/SemanticVersion;
+	protected fun getSubject ()Ljava/lang/String;
+	public final fun isOlderRefused ()Z
+	public final fun setMinimum (Lcom/davils/kore/core/version/SemanticVersion;)V
+	public final fun setOlderRefused (Z)V
+}
+
+public final class com/davils/kvant/core/endpoint/Discovery : com/davils/kore/core/validation/Validatable {
+	public final fun getDnsSrv ()Lcom/davils/kvant/core/endpoint/DnsSrv;
+	public final fun getEndpoints ()Ljava/util/List;
+	public final fun getMemberSync ()Lcom/davils/kvant/core/endpoint/MemberSync;
+	public fun toString ()Ljava/lang/String;
+	public fun validate (Lcom/davils/kore/core/validation/ValidationScope;)V
+}
+
+public final class com/davils/kvant/core/endpoint/DiscoveryBuilder : com/davils/kore/core/dsl/ValidatingBuilder {
+	public synthetic fun assemble ()Lcom/davils/kore/core/validation/Validatable;
+	protected fun assemble ()Lcom/davils/kvant/core/endpoint/Discovery;
+	public final fun dnsSrv (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun dnsSrv$default (Lcom/davils/kvant/core/endpoint/DiscoveryBuilder;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	protected fun getSubject ()Ljava/lang/String;
+	public final fun memberSync (Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun memberSync$default (Lcom/davils/kvant/core/endpoint/DiscoveryBuilder;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public final fun static (Ljava/lang/Iterable;)V
+	public final fun static ([Ljava/lang/String;)V
+}
+
+public final class com/davils/kvant/core/endpoint/DnsSrv : com/davils/kore/core/validation/Validatable {
+	public final fun getDomain ()Ljava/lang/String;
+	public final fun getRecordName ()Ljava/lang/String;
+	public final fun getRefreshInterval-FghU774 ()Lkotlin/time/Duration;
+	public final fun getServiceName ()Ljava/lang/String;
+	public final fun isSecure ()Z
+	public fun toString ()Ljava/lang/String;
+	public fun validate (Lcom/davils/kore/core/validation/ValidationScope;)V
+}
+
+public final class com/davils/kvant/core/endpoint/DnsSrvBuilder : com/davils/kore/core/dsl/ValidatingBuilder {
+	public synthetic fun assemble ()Lcom/davils/kore/core/validation/Validatable;
+	protected fun assemble ()Lcom/davils/kvant/core/endpoint/DnsSrv;
+	public final fun getDomain ()Ljava/lang/String;
+	public final fun getRefreshInterval-FghU774 ()Lkotlin/time/Duration;
+	public final fun getServiceName ()Ljava/lang/String;
+	protected fun getSubject ()Ljava/lang/String;
+	public final fun isSecure ()Z
+	public final fun setRefreshInterval-BwNAW2A (Lkotlin/time/Duration;)V
+	public final fun setSecure (Z)V
+	public final fun setServiceName (Ljava/lang/String;)V
+}
+
+public final class com/davils/kvant/core/endpoint/Endpoint {
+	public static final field Companion Lcom/davils/kvant/core/endpoint/Endpoint$Companion;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAuthority ()Ljava/lang/String;
+	public final fun getHost ()Ljava/lang/String;
+	public final fun getPort-KoCe0UA ()I
+	public final fun getScheme ()Lcom/davils/kvant/core/endpoint/EndpointScheme;
+	public fun hashCode ()I
+	public final fun isIpv6 ()Z
+	public final fun isSecure ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/endpoint/Endpoint$Companion {
+	public final fun getDEFAULT_PORT-KoCe0UA ()I
+	public final fun of-vIk9mxM (Lcom/davils/kvant/core/endpoint/EndpointScheme;Ljava/lang/String;I)Lcom/davils/kvant/core/endpoint/Endpoint;
+	public static synthetic fun of-vIk9mxM$default (Lcom/davils/kvant/core/endpoint/Endpoint$Companion;Lcom/davils/kvant/core/endpoint/EndpointScheme;Ljava/lang/String;IILjava/lang/Object;)Lcom/davils/kvant/core/endpoint/Endpoint;
+	public final fun parse (Ljava/lang/String;)Lcom/davils/kvant/core/endpoint/Endpoint;
+	public final fun parseOrNull (Ljava/lang/String;)Lcom/davils/kvant/core/endpoint/Endpoint;
+}
+
+public final class com/davils/kvant/core/endpoint/EndpointScheme : java/lang/Enum {
+	public static final field HTTP Lcom/davils/kvant/core/endpoint/EndpointScheme;
+	public static final field HTTPS Lcom/davils/kvant/core/endpoint/EndpointScheme;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getPrefix ()Ljava/lang/String;
+	public final fun isSecure ()Z
+	public static fun valueOf (Ljava/lang/String;)Lcom/davils/kvant/core/endpoint/EndpointScheme;
+	public static fun values ()[Lcom/davils/kvant/core/endpoint/EndpointScheme;
+}
+
+public final class com/davils/kvant/core/endpoint/EndpointSelection : java/lang/Enum {
+	public static final field LEADER_PREFERRED Lcom/davils/kvant/core/endpoint/EndpointSelection;
+	public static final field RANDOM Lcom/davils/kvant/core/endpoint/EndpointSelection;
+	public static final field ROUND_ROBIN Lcom/davils/kvant/core/endpoint/EndpointSelection;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/davils/kvant/core/endpoint/EndpointSelection;
+	public static fun values ()[Lcom/davils/kvant/core/endpoint/EndpointSelection;
+}
+
+public final class com/davils/kvant/core/endpoint/MemberSync : com/davils/kore/core/validation/Validatable {
+	public static final field Companion Lcom/davils/kvant/core/endpoint/MemberSync$Companion;
+	public final fun getInterval-UwyO8pc ()J
+	public fun toString ()Ljava/lang/String;
+	public fun validate (Lcom/davils/kore/core/validation/ValidationScope;)V
+}
+
+public final class com/davils/kvant/core/endpoint/MemberSync$Companion {
+	public final fun getDEFAULT_INTERVAL-UwyO8pc ()J
+	public final fun getMIN_INTERVAL-UwyO8pc ()J
+}
+
+public final class com/davils/kvant/core/endpoint/MemberSyncBuilder : com/davils/kore/core/dsl/ValidatingBuilder {
+	public synthetic fun assemble ()Lcom/davils/kore/core/validation/Validatable;
+	protected fun assemble ()Lcom/davils/kvant/core/endpoint/MemberSync;
+	public final fun getInterval-UwyO8pc ()J
+	protected fun getSubject ()Ljava/lang/String;
+	public final fun setInterval-LRDsOJo (J)V
+}
+
+public final class com/davils/kvant/core/failure/AttemptsKt {
+	public static final fun attempt (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/davils/kvant/core/failure/EtcdException : java/lang/RuntimeException {
+	public fun <init> (Lcom/davils/kvant/core/failure/EtcdFailure;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Lcom/davils/kvant/core/failure/EtcdFailure;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getFailure ()Lcom/davils/kvant/core/failure/EtcdFailure;
+}
+
+public abstract interface com/davils/kvant/core/failure/EtcdFailure {
+	public static final synthetic field Companion Lcom/davils/kvant/core/failure/EtcdFailure$Companion;
+	public static final field PRIME I
+	public abstract fun getDescription ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/failure/EtcdFailure$Closed : com/davils/kvant/core/failure/EtcdFailure {
+	public static final field INSTANCE Lcom/davils/kvant/core/failure/EtcdFailure$Closed;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getDescription ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/failure/EtcdFailure$Compacted : com/davils/kvant/core/failure/EtcdFailure {
+	public fun <init> (J)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCompactRevision ()J
+	public fun getDescription ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/failure/EtcdFailure$DeadlineExceeded : com/davils/kvant/core/failure/EtcdFailure {
+	public static final field INSTANCE Lcom/davils/kvant/core/failure/EtcdFailure$DeadlineExceeded;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getDescription ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/failure/EtcdFailure$Malformed : com/davils/kvant/core/failure/EtcdFailure {
+	public static final field INSTANCE Lcom/davils/kvant/core/failure/EtcdFailure$Malformed;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getDescription ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/failure/EtcdFailure$OutcomeUnknown : com/davils/kvant/core/failure/EtcdFailure {
+	public fun <init> (Lcom/davils/kvant/core/failure/StatusCode;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCode ()Lcom/davils/kvant/core/failure/StatusCode;
+	public fun getDescription ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/failure/EtcdFailure$Refused : com/davils/kvant/core/failure/EtcdFailure {
+	public synthetic fun <init> (Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCode-J_S2PC0 ()Ljava/lang/String;
+	public fun getDescription ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/failure/EtcdFailure$Server : com/davils/kvant/core/failure/EtcdFailure {
+	public fun <init> (Lcom/davils/kvant/core/failure/ServerError;Lcom/davils/kvant/core/failure/StatusCode;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCode ()Lcom/davils/kvant/core/failure/StatusCode;
+	public fun getDescription ()Ljava/lang/String;
+	public final fun getError ()Lcom/davils/kvant/core/failure/ServerError;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/failure/EtcdFailure$Transport : com/davils/kvant/core/failure/EtcdFailure {
+	public fun <init> (Lcom/davils/kvant/core/failure/StatusCode;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCode ()Lcom/davils/kvant/core/failure/StatusCode;
+	public fun getDescription ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/failure/EtcdFailure$Unreachable : com/davils/kvant/core/failure/EtcdFailure {
+	public static final field INSTANCE Lcom/davils/kvant/core/failure/EtcdFailure$Unreachable;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getDescription ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/failure/ServerError : java/lang/Enum {
+	public static final field AUTH_FAILED Lcom/davils/kvant/core/failure/ServerError;
+	public static final field AUTH_NOT_ENABLED Lcom/davils/kvant/core/failure/ServerError;
+	public static final field AUTH_OLD_REVISION Lcom/davils/kvant/core/failure/ServerError;
+	public static final field BAD_LEADER_TRANSFEREE Lcom/davils/kvant/core/failure/ServerError;
+	public static final field CANCELED Lcom/davils/kvant/core/failure/ServerError;
+	public static final field CLUSTER_ID_MISMATCH Lcom/davils/kvant/core/failure/ServerError;
+	public static final field CLUSTER_VERSION_UNAVAILABLE Lcom/davils/kvant/core/failure/ServerError;
+	public static final field COMPACTED Lcom/davils/kvant/core/failure/ServerError;
+	public static final field CORRUPT Lcom/davils/kvant/core/failure/ServerError;
+	public static final field Companion Lcom/davils/kvant/core/failure/ServerError$Companion;
+	public static final field DEADLINE_EXCEEDED Lcom/davils/kvant/core/failure/ServerError;
+	public static final field DOWNGRADE_IN_PROCESS Lcom/davils/kvant/core/failure/ServerError;
+	public static final field DUPLICATE_KEY Lcom/davils/kvant/core/failure/ServerError;
+	public static final field EMPTY_KEY Lcom/davils/kvant/core/failure/ServerError;
+	public static final field FUTURE_REVISION Lcom/davils/kvant/core/failure/ServerError;
+	public static final field INVALID_AUTH_MANAGEMENT Lcom/davils/kvant/core/failure/ServerError;
+	public static final field INVALID_AUTH_TOKEN Lcom/davils/kvant/core/failure/ServerError;
+	public static final field INVALID_CLIENT_API_VERSION Lcom/davils/kvant/core/failure/ServerError;
+	public static final field INVALID_DOWNGRADE_TARGET_VERSION Lcom/davils/kvant/core/failure/ServerError;
+	public static final field INVALID_SORT_OPTION Lcom/davils/kvant/core/failure/ServerError;
+	public static final field KEY_NOT_FOUND Lcom/davils/kvant/core/failure/ServerError;
+	public static final field LEADER_CHANGED Lcom/davils/kvant/core/failure/ServerError;
+	public static final field LEARNER_NOT_READY Lcom/davils/kvant/core/failure/ServerError;
+	public static final field LEASE_EXISTS Lcom/davils/kvant/core/failure/ServerError;
+	public static final field LEASE_NOT_FOUND Lcom/davils/kvant/core/failure/ServerError;
+	public static final field LEASE_PROVIDED Lcom/davils/kvant/core/failure/ServerError;
+	public static final field LEASE_TTL_TOO_LARGE Lcom/davils/kvant/core/failure/ServerError;
+	public static final field MEMBER_BAD_URLS Lcom/davils/kvant/core/failure/ServerError;
+	public static final field MEMBER_EXISTS Lcom/davils/kvant/core/failure/ServerError;
+	public static final field MEMBER_NOT_ENOUGH_STARTED Lcom/davils/kvant/core/failure/ServerError;
+	public static final field MEMBER_NOT_FOUND Lcom/davils/kvant/core/failure/ServerError;
+	public static final field MEMBER_NOT_LEARNER Lcom/davils/kvant/core/failure/ServerError;
+	public static final field NOT_CAPABLE Lcom/davils/kvant/core/failure/ServerError;
+	public static final field NOT_LEADER Lcom/davils/kvant/core/failure/ServerError;
+	public static final field NOT_SUPPORTED_FOR_LEARNER Lcom/davils/kvant/core/failure/ServerError;
+	public static final field NO_INFLIGHT_DOWNGRADE Lcom/davils/kvant/core/failure/ServerError;
+	public static final field NO_LEADER Lcom/davils/kvant/core/failure/ServerError;
+	public static final field NO_SPACE Lcom/davils/kvant/core/failure/ServerError;
+	public static final field PEER_URL_EXISTS Lcom/davils/kvant/core/failure/ServerError;
+	public static final field PERMISSION_DENIED Lcom/davils/kvant/core/failure/ServerError;
+	public static final field PERMISSION_NOT_GIVEN Lcom/davils/kvant/core/failure/ServerError;
+	public static final field PERMISSION_NOT_GRANTED Lcom/davils/kvant/core/failure/ServerError;
+	public static final field REQUEST_TOO_LARGE Lcom/davils/kvant/core/failure/ServerError;
+	public static final field ROLE_ALREADY_EXISTS Lcom/davils/kvant/core/failure/ServerError;
+	public static final field ROLE_EMPTY Lcom/davils/kvant/core/failure/ServerError;
+	public static final field ROLE_NOT_FOUND Lcom/davils/kvant/core/failure/ServerError;
+	public static final field ROLE_NOT_GRANTED Lcom/davils/kvant/core/failure/ServerError;
+	public static final field ROOT_ROLE_NOT_EXIST Lcom/davils/kvant/core/failure/ServerError;
+	public static final field ROOT_USER_NOT_EXIST Lcom/davils/kvant/core/failure/ServerError;
+	public static final field STOPPED Lcom/davils/kvant/core/failure/ServerError;
+	public static final field TIMEOUT Lcom/davils/kvant/core/failure/ServerError;
+	public static final field TIMEOUT_DUE_TO_CONNECTION_LOST Lcom/davils/kvant/core/failure/ServerError;
+	public static final field TIMEOUT_DUE_TO_LEADER_FAIL Lcom/davils/kvant/core/failure/ServerError;
+	public static final field TIMEOUT_WAIT_APPLIED_INDEX Lcom/davils/kvant/core/failure/ServerError;
+	public static final field TOO_MANY_LEARNERS Lcom/davils/kvant/core/failure/ServerError;
+	public static final field TOO_MANY_OPERATIONS Lcom/davils/kvant/core/failure/ServerError;
+	public static final field TOO_MANY_REQUESTS Lcom/davils/kvant/core/failure/ServerError;
+	public static final field UNHEALTHY Lcom/davils/kvant/core/failure/ServerError;
+	public static final field UNRECOGNIZED Lcom/davils/kvant/core/failure/ServerError;
+	public static final field USER_ALREADY_EXISTS Lcom/davils/kvant/core/failure/ServerError;
+	public static final field USER_EMPTY Lcom/davils/kvant/core/failure/ServerError;
+	public static final field USER_NOT_FOUND Lcom/davils/kvant/core/failure/ServerError;
+	public static final field VALUE_PROVIDED Lcom/davils/kvant/core/failure/ServerError;
+	public static final field WATCH_CANCELED Lcom/davils/kvant/core/failure/ServerError;
+	public static final field WRONG_DOWNGRADE_VERSION_FORMAT Lcom/davils/kvant/core/failure/ServerError;
+	public final fun getCode ()Lcom/davils/kvant/core/failure/StatusCode;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getText ()Ljava/lang/String;
+	public final fun isRefusedBeforeApply ()Z
+	public static fun valueOf (Ljava/lang/String;)Lcom/davils/kvant/core/failure/ServerError;
+	public static fun values ()[Lcom/davils/kvant/core/failure/ServerError;
+}
+
+public final class com/davils/kvant/core/failure/ServerError$Companion {
+	public final fun of (Ljava/lang/String;)Lcom/davils/kvant/core/failure/ServerError;
+}
+
+public final class com/davils/kvant/core/failure/StatusCode : java/lang/Enum {
+	public static final field ABORTED Lcom/davils/kvant/core/failure/StatusCode;
+	public static final field ALREADY_EXISTS Lcom/davils/kvant/core/failure/StatusCode;
+	public static final field CANCELLED Lcom/davils/kvant/core/failure/StatusCode;
+	public static final field Companion Lcom/davils/kvant/core/failure/StatusCode$Companion;
+	public static final field DATA_LOSS Lcom/davils/kvant/core/failure/StatusCode;
+	public static final field DEADLINE_EXCEEDED Lcom/davils/kvant/core/failure/StatusCode;
+	public static final field FAILED_PRECONDITION Lcom/davils/kvant/core/failure/StatusCode;
+	public static final field INTERNAL Lcom/davils/kvant/core/failure/StatusCode;
+	public static final field INVALID_ARGUMENT Lcom/davils/kvant/core/failure/StatusCode;
+	public static final field NOT_FOUND Lcom/davils/kvant/core/failure/StatusCode;
+	public static final field OK Lcom/davils/kvant/core/failure/StatusCode;
+	public static final field OUT_OF_RANGE Lcom/davils/kvant/core/failure/StatusCode;
+	public static final field PERMISSION_DENIED Lcom/davils/kvant/core/failure/StatusCode;
+	public static final field RESOURCE_EXHAUSTED Lcom/davils/kvant/core/failure/StatusCode;
+	public static final field UNAUTHENTICATED Lcom/davils/kvant/core/failure/StatusCode;
+	public static final field UNAVAILABLE Lcom/davils/kvant/core/failure/StatusCode;
+	public static final field UNIMPLEMENTED Lcom/davils/kvant/core/failure/StatusCode;
+	public static final field UNKNOWN Lcom/davils/kvant/core/failure/StatusCode;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getValue ()I
+	public static fun valueOf (Ljava/lang/String;)Lcom/davils/kvant/core/failure/StatusCode;
+	public static fun values ()[Lcom/davils/kvant/core/failure/StatusCode;
+}
+
+public final class com/davils/kvant/core/failure/StatusCode$Companion {
+	public final fun of (I)Lcom/davils/kvant/core/failure/StatusCode;
+}
+
+public final class com/davils/kvant/core/kv/DeleteBuilder {
+	public final fun fromKey ()V
+	public final fun isPreviousReturned ()Z
+	public final fun prefix ()V
+	public final fun range (Lkotlinx/io/bytestring/ByteString;)V
+	public final fun setPreviousReturned (Z)V
+}
+
+public final class com/davils/kvant/core/kv/DeleteResult {
+	public static final field PRIME I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDeleted ()J
+	public final fun getHeader ()Lcom/davils/kvant/core/kv/ResponseHeader;
+	public final fun getPrevious ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/kv/GetBuilder {
+	public final fun fromKey ()V
+	public final fun getLimit ()J
+	public final fun getMaxCreateRevision ()J
+	public final fun getMaxModRevision ()J
+	public final fun getMinCreateRevision ()J
+	public final fun getMinModRevision ()J
+	public final fun getRevision ()J
+	public final fun getSortOrder ()Lcom/davils/kvant/core/kv/SortOrder;
+	public final fun getSortTarget ()Lcom/davils/kvant/core/kv/SortTarget;
+	public final fun isCountOnly ()Z
+	public final fun isKeysOnly ()Z
+	public final fun isSerializable ()Z
+	public final fun prefix ()V
+	public final fun range (Lkotlinx/io/bytestring/ByteString;)V
+	public final fun setCountOnly (Z)V
+	public final fun setKeysOnly (Z)V
+	public final fun setLimit (J)V
+	public final fun setMaxCreateRevision (J)V
+	public final fun setMaxModRevision (J)V
+	public final fun setMinCreateRevision (J)V
+	public final fun setMinModRevision (J)V
+	public final fun setRevision (J)V
+	public final fun setSerializable (Z)V
+	public final fun setSortOrder (Lcom/davils/kvant/core/kv/SortOrder;)V
+	public final fun setSortTarget (Lcom/davils/kvant/core/kv/SortTarget;)V
+	public final fun sort (Lcom/davils/kvant/core/kv/SortTarget;Lcom/davils/kvant/core/kv/SortOrder;)V
+}
+
+public final class com/davils/kvant/core/kv/GetResult {
+	public static final field PRIME I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCount ()J
+	public final fun getHasMore ()Z
+	public final fun getHeader ()Lcom/davils/kvant/core/kv/ResponseHeader;
+	public final fun getKvs ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/kv/KeyValue {
+	public static final field PRIME I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCreateRevision ()J
+	public final fun getKey ()Lkotlinx/io/bytestring/ByteString;
+	public final fun getLease ()J
+	public final fun getModRevision ()J
+	public final fun getValue ()Lkotlinx/io/bytestring/ByteString;
+	public final fun getVersion ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface com/davils/kvant/core/kv/KeyValueStore {
+	public abstract fun compact (JZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun compact$default (Lcom/davils/kvant/core/kv/KeyValueStore;JZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun delete (Lkotlinx/io/bytestring/ByteString;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun delete$default (Lcom/davils/kvant/core/kv/KeyValueStore;Lkotlinx/io/bytestring/ByteString;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun get (Lkotlinx/io/bytestring/ByteString;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun get$default (Lcom/davils/kvant/core/kv/KeyValueStore;Lkotlinx/io/bytestring/ByteString;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun list (Lkotlinx/io/bytestring/ByteString;Lkotlin/jvm/functions/Function1;)Lkotlinx/coroutines/flow/Flow;
+	public static synthetic fun list$default (Lcom/davils/kvant/core/kv/KeyValueStore;Lkotlinx/io/bytestring/ByteString;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lkotlinx/coroutines/flow/Flow;
+	public abstract fun put (Lkotlinx/io/bytestring/ByteString;Lkotlinx/io/bytestring/ByteString;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun put$default (Lcom/davils/kvant/core/kv/KeyValueStore;Lkotlinx/io/bytestring/ByteString;Lkotlinx/io/bytestring/ByteString;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun txn (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/davils/kvant/core/kv/ListBuilder {
+	public static final field Companion Lcom/davils/kvant/core/kv/ListBuilder$Companion;
+	public static final field DEFAULT_PAGE_SIZE I
+	public static final field MAX_PAGE_SIZE I
+	public final fun getPageSize ()I
+	public final fun getRevision ()J
+	public final fun isKeysOnly ()Z
+	public final fun isSerializable ()Z
+	public final fun setKeysOnly (Z)V
+	public final fun setPageSize (I)V
+	public final fun setRevision (J)V
+	public final fun setSerializable (Z)V
+}
+
+public final class com/davils/kvant/core/kv/ListBuilder$Companion {
+}
+
+public final class com/davils/kvant/core/kv/PutBuilder {
+	public final fun getLease ()J
+	public final fun isLeaseIgnored ()Z
+	public final fun isPreviousReturned ()Z
+	public final fun isValueIgnored ()Z
+	public final fun setLease (J)V
+	public final fun setLeaseIgnored (Z)V
+	public final fun setPreviousReturned (Z)V
+	public final fun setValueIgnored (Z)V
+}
+
+public final class com/davils/kvant/core/kv/PutResult {
+	public static final field PRIME I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHeader ()Lcom/davils/kvant/core/kv/ResponseHeader;
+	public final fun getPrevious ()Lcom/davils/kvant/core/kv/KeyValue;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/kv/ResponseHeader {
+	public static final field PRIME I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getClusterId ()J
+	public final fun getMemberId ()J
+	public final fun getRaftTerm ()J
+	public final fun getRevision ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/kv/SortOrder : java/lang/Enum {
+	public static final field ASCEND Lcom/davils/kvant/core/kv/SortOrder;
+	public static final field Companion Lcom/davils/kvant/core/kv/SortOrder$Companion;
+	public static final field DESCEND Lcom/davils/kvant/core/kv/SortOrder;
+	public static final field NONE Lcom/davils/kvant/core/kv/SortOrder;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getNumber ()I
+	public static fun valueOf (Ljava/lang/String;)Lcom/davils/kvant/core/kv/SortOrder;
+	public static fun values ()[Lcom/davils/kvant/core/kv/SortOrder;
+}
+
+public final class com/davils/kvant/core/kv/SortTarget : java/lang/Enum {
+	public static final field CREATE Lcom/davils/kvant/core/kv/SortTarget;
+	public static final field Companion Lcom/davils/kvant/core/kv/SortTarget$Companion;
+	public static final field KEY Lcom/davils/kvant/core/kv/SortTarget;
+	public static final field MOD Lcom/davils/kvant/core/kv/SortTarget;
+	public static final field VALUE Lcom/davils/kvant/core/kv/SortTarget;
+	public static final field VERSION Lcom/davils/kvant/core/kv/SortTarget;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getNumber ()I
+	public static fun valueOf (Ljava/lang/String;)Lcom/davils/kvant/core/kv/SortTarget;
+	public static fun values ()[Lcom/davils/kvant/core/kv/SortTarget;
+}
+
+public final class com/davils/kvant/core/lease/LeaseGrant {
+	public static final field PRIME I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId ()J
+	public final fun getTtl-UwyO8pc ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/lease/LeaseTimeToLive {
+	public static final field PRIME I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getGranted-UwyO8pc ()J
+	public final fun getId ()J
+	public final fun getKeys ()Ljava/util/List;
+	public final fun getRemaining-UwyO8pc ()J
+	public fun hashCode ()I
+	public final fun isExpired ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface com/davils/kvant/core/lease/Leases {
+	public abstract fun grant-KLykuaI (JJLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun grant-KLykuaI$default (Lcom/davils/kvant/core/lease/Leases;JJLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun keepAlive (J)Lkotlinx/coroutines/flow/Flow;
+	public abstract fun keepAliveOnce-3nIYWDw (JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun leases (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun revoke (JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun timeToLive (JZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun timeToLive$default (Lcom/davils/kvant/core/lease/Leases;JZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class com/davils/kvant/core/maintenance/Alarm {
+	public static final field PRIME I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMemberId ()J
+	public final fun getType ()Lcom/davils/kvant/core/maintenance/AlarmType;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/maintenance/AlarmType : java/lang/Enum {
+	public static final field CORRUPT Lcom/davils/kvant/core/maintenance/AlarmType;
+	public static final field Companion Lcom/davils/kvant/core/maintenance/AlarmType$Companion;
+	public static final field NONE Lcom/davils/kvant/core/maintenance/AlarmType;
+	public static final field NOSPACE Lcom/davils/kvant/core/maintenance/AlarmType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getNumber ()I
+	public static fun valueOf (Ljava/lang/String;)Lcom/davils/kvant/core/maintenance/AlarmType;
+	public static fun values ()[Lcom/davils/kvant/core/maintenance/AlarmType;
+}
+
+public final class com/davils/kvant/core/maintenance/DatabaseUsage {
+	public static final field PRIME I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getInUse ()J
+	public final fun getQuota ()J
+	public final fun getSize ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/maintenance/DowngradeAction : java/lang/Enum {
+	public static final field CANCEL Lcom/davils/kvant/core/maintenance/DowngradeAction;
+	public static final field Companion Lcom/davils/kvant/core/maintenance/DowngradeAction$Companion;
+	public static final field ENABLE Lcom/davils/kvant/core/maintenance/DowngradeAction;
+	public static final field VALIDATE Lcom/davils/kvant/core/maintenance/DowngradeAction;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getNumber ()I
+	public static fun valueOf (Ljava/lang/String;)Lcom/davils/kvant/core/maintenance/DowngradeAction;
+	public static fun values ()[Lcom/davils/kvant/core/maintenance/DowngradeAction;
+}
+
+public final class com/davils/kvant/core/maintenance/HashKvResult {
+	public static final field PRIME I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCompactRevision ()J
+	public final fun getHash ()J
+	public final fun getHashRevision ()J
+	public final fun getHeader ()Lcom/davils/kvant/core/kv/ResponseHeader;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface com/davils/kvant/core/maintenance/Maintenance {
+	public abstract fun alarms (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun defragment (Lcom/davils/kvant/core/endpoint/Endpoint;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun disarm (Lcom/davils/kvant/core/maintenance/Alarm;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun downgrade (Lcom/davils/kvant/core/maintenance/DowngradeAction;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun hashKv (Lcom/davils/kvant/core/endpoint/Endpoint;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun hashKv$default (Lcom/davils/kvant/core/maintenance/Maintenance;Lcom/davils/kvant/core/endpoint/Endpoint;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun moveLeader (JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun snapshot (Lcom/davils/kvant/core/endpoint/Endpoint;)Lkotlinx/coroutines/flow/Flow;
+	public static synthetic fun snapshot$default (Lcom/davils/kvant/core/maintenance/Maintenance;Lcom/davils/kvant/core/endpoint/Endpoint;ILjava/lang/Object;)Lkotlinx/coroutines/flow/Flow;
+	public abstract fun status (Lcom/davils/kvant/core/endpoint/Endpoint;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun status$default (Lcom/davils/kvant/core/maintenance/Maintenance;Lcom/davils/kvant/core/endpoint/Endpoint;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class com/davils/kvant/core/maintenance/RaftProgress {
+	public static final field PRIME I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAppliedIndex ()J
+	public final fun getIndex ()J
+	public final fun getTerm ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/maintenance/ServerStatus {
+	public static final field PRIME I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDatabase ()Lcom/davils/kvant/core/maintenance/DatabaseUsage;
+	public final fun getErrors ()Ljava/util/List;
+	public final fun getHasLeader ()Z
+	public final fun getHeader ()Lcom/davils/kvant/core/kv/ResponseHeader;
+	public final fun getLeader ()J
+	public final fun getRaft ()Lcom/davils/kvant/core/maintenance/RaftProgress;
+	public final fun getStorageVersion ()Ljava/lang/String;
+	public final fun getVersion ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun isLearner ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface com/davils/kvant/core/namespace/Namespace {
+	public abstract fun getKv ()Lcom/davils/kvant/core/kv/KeyValueStore;
+	public abstract fun getLeases ()Lcom/davils/kvant/core/lease/Leases;
+	public abstract fun getPrefix ()Lkotlinx/io/bytestring/ByteString;
+	public abstract fun getWatcher ()Lcom/davils/kvant/core/watch/Watcher;
+	public abstract fun namespaced (Lkotlinx/io/bytestring/ByteString;)Lcom/davils/kvant/core/namespace/Namespace;
+}
+
+public final class com/davils/kvant/core/namespace/NamespacesKt {
+	public static final fun namespaced (Lcom/davils/kvant/core/namespace/Namespace;Ljava/lang/String;)Lcom/davils/kvant/core/namespace/Namespace;
+}
+
+public abstract interface com/davils/kvant/core/protocol/ChannelOpener {
+	public abstract fun open (Lcom/davils/kvant/core/endpoint/Endpoint;)Lio/grpc/ManagedChannel;
+}
+
+public final class com/davils/kvant/core/protocol/CodecLimits {
+	public static final field Companion Lcom/davils/kvant/core/protocol/CodecLimits$Companion;
+	public static final field DEFAULT_MAX_DEPTH I
+	public static final field DEFAULT_MAX_FIELDS I
+	public static final field DEFAULT_MAX_MESSAGE_BYTES I
+	public static final field HARD_MAX_DEPTH I
+	public static final field HARD_MAX_FIELDS I
+	public static final field HARD_MAX_MESSAGE_BYTES I
+	public fun <init> ()V
+	public fun <init> (III)V
+	public synthetic fun <init> (IIIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getMaxDepth ()I
+	public final fun getMaxFields ()I
+	public final fun getMaxMessageBytes ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/protocol/CodecLimits$Companion {
+	public final fun getDEFAULT ()Lcom/davils/kvant/core/protocol/CodecLimits;
+}
+
+public final class com/davils/kvant/core/protocol/Field {
+	public final fun getKind ()Lcom/davils/kvant/core/protocol/FieldKind;
+	public final fun getMessageSchema ()Lcom/davils/kvant/core/protocol/Schema;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getNumber ()I
+	public final fun getOneOf ()Ljava/lang/String;
+	public final fun getOwner ()Ljava/lang/String;
+	public final fun isRepeated ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/protocol/FieldKind : java/lang/Enum {
+	public static final field BOOL Lcom/davils/kvant/core/protocol/FieldKind;
+	public static final field BYTES Lcom/davils/kvant/core/protocol/FieldKind;
+	public static final field ENUM Lcom/davils/kvant/core/protocol/FieldKind;
+	public static final field INT32 Lcom/davils/kvant/core/protocol/FieldKind;
+	public static final field INT64 Lcom/davils/kvant/core/protocol/FieldKind;
+	public static final field MESSAGE Lcom/davils/kvant/core/protocol/FieldKind;
+	public static final field STRING Lcom/davils/kvant/core/protocol/FieldKind;
+	public static final field UINT32 Lcom/davils/kvant/core/protocol/FieldKind;
+	public static final field UINT64 Lcom/davils/kvant/core/protocol/FieldKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/davils/kvant/core/protocol/FieldKind;
+	public static fun values ()[Lcom/davils/kvant/core/protocol/FieldKind;
+}
+
+public final class com/davils/kvant/core/protocol/MalformedMessageException : java/lang/RuntimeException {
+	public fun <init> (Ljava/lang/String;)V
+}
+
+public final class com/davils/kvant/core/protocol/Message {
+	public static final field PRIME I
+	public final fun bool (Lcom/davils/kvant/core/protocol/Field;)Z
+	public final fun byteStrings (Lcom/davils/kvant/core/protocol/Field;)Ljava/util/List;
+	public final fun bytes (Lcom/davils/kvant/core/protocol/Field;)Lkotlinx/io/bytestring/ByteString;
+	public final fun child (Lcom/davils/kvant/core/protocol/Field;)Lcom/davils/kvant/core/protocol/Message;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getSchema ()Lcom/davils/kvant/core/protocol/Schema;
+	public final fun has (Lcom/davils/kvant/core/protocol/Field;)Z
+	public fun hashCode ()I
+	public final fun long (Lcom/davils/kvant/core/protocol/Field;)J
+	public final fun longs (Lcom/davils/kvant/core/protocol/Field;)Ljava/util/List;
+	public final fun messages (Lcom/davils/kvant/core/protocol/Field;)Ljava/util/List;
+	public final fun oneOf (Ljava/lang/String;)Lcom/davils/kvant/core/protocol/Field;
+	public final fun string (Lcom/davils/kvant/core/protocol/Field;)Ljava/lang/String;
+	public final fun strings (Lcom/davils/kvant/core/protocol/Field;)Ljava/util/List;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/protocol/MessageBuilder {
+	public final fun addBytes (Lcom/davils/kvant/core/protocol/Field;Ljava/lang/Iterable;)V
+	public final fun addLongs (Lcom/davils/kvant/core/protocol/Field;Ljava/lang/Iterable;)V
+	public final fun addMessages (Lcom/davils/kvant/core/protocol/Field;Ljava/lang/Iterable;)V
+	public final fun addStrings (Lcom/davils/kvant/core/protocol/Field;Ljava/lang/Iterable;)V
+	public final fun set (Lcom/davils/kvant/core/protocol/Field;I)V
+	public final fun set (Lcom/davils/kvant/core/protocol/Field;J)V
+	public final fun set (Lcom/davils/kvant/core/protocol/Field;Lcom/davils/kvant/core/protocol/Message;)V
+	public final fun set (Lcom/davils/kvant/core/protocol/Field;Ljava/lang/String;)V
+	public final fun set (Lcom/davils/kvant/core/protocol/Field;Lkotlinx/io/bytestring/ByteString;)V
+	public final fun set (Lcom/davils/kvant/core/protocol/Field;Z)V
+}
+
+public final class com/davils/kvant/core/protocol/MessageCodec {
+	public fun <init> ()V
+	public fun <init> (Lcom/davils/kvant/core/protocol/CodecLimits;)V
+	public synthetic fun <init> (Lcom/davils/kvant/core/protocol/CodecLimits;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun decode (Lcom/davils/kvant/core/protocol/Schema;[B)Lcom/davils/kvant/core/protocol/Message;
+	public final fun encode (Lcom/davils/kvant/core/protocol/Message;)[B
+	public final fun getLimits ()Lcom/davils/kvant/core/protocol/CodecLimits;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/protocol/MessagesKt {
+	public static final fun message (Lcom/davils/kvant/core/protocol/Schema;Lkotlin/jvm/functions/Function1;)Lcom/davils/kvant/core/protocol/Message;
+	public static synthetic fun message$default (Lcom/davils/kvant/core/protocol/Schema;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/davils/kvant/core/protocol/Message;
+}
+
+public final class com/davils/kvant/core/protocol/Rpc {
+	public final fun getFullName ()Ljava/lang/String;
+	public final fun getKind ()Lcom/davils/kvant/core/protocol/RpcKind;
+	public final fun getMethod ()Ljava/lang/String;
+	public final fun getRequest ()Lcom/davils/kvant/core/protocol/Schema;
+	public final fun getResponse ()Lcom/davils/kvant/core/protocol/Schema;
+	public final fun getService ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/protocol/RpcKind : java/lang/Enum {
+	public static final field BIDI_STREAMING Lcom/davils/kvant/core/protocol/RpcKind;
+	public static final field SERVER_STREAMING Lcom/davils/kvant/core/protocol/RpcKind;
+	public static final field UNARY Lcom/davils/kvant/core/protocol/RpcKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/davils/kvant/core/protocol/RpcKind;
+	public static fun values ()[Lcom/davils/kvant/core/protocol/RpcKind;
+}
+
+public class com/davils/kvant/core/protocol/Schema {
+	protected fun <init> (Ljava/lang/String;)V
+	protected final fun field (ILjava/lang/String;Lcom/davils/kvant/core/protocol/FieldKind;ZLjava/lang/String;Lkotlin/jvm/functions/Function0;)Lcom/davils/kvant/core/protocol/Field;
+	public static synthetic fun field$default (Lcom/davils/kvant/core/protocol/Schema;ILjava/lang/String;Lcom/davils/kvant/core/protocol/FieldKind;ZLjava/lang/String;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcom/davils/kvant/core/protocol/Field;
+	public final fun fieldOrNull (I)Lcom/davils/kvant/core/protocol/Field;
+	public final fun getFields ()Ljava/util/List;
+	public final fun getName ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AlarmMemberMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AlarmMemberMessage;
+	public final fun getALARM ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getMEMBER_ID ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AlarmRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AlarmRequestMessage;
+	public final fun getACTION ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getALARM ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getMEMBER_ID ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AlarmRequestMessage$AlarmAction {
+	public static final field ACTIVATE J
+	public static final field DEACTIVATE J
+	public static final field GET J
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AlarmRequestMessage$AlarmAction;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AlarmResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AlarmResponseMessage;
+	public final fun getALARMS ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AlarmType {
+	public static final field CORRUPT J
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AlarmType;
+	public static final field NONE J
+	public static final field NOSPACE J
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthDisableRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthDisableRequestMessage;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthDisableResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthDisableResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthEnableRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthEnableRequestMessage;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthEnableResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthEnableResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthRoleAddRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthRoleAddRequestMessage;
+	public final fun getNAME ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthRoleAddResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthRoleAddResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthRoleDeleteRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthRoleDeleteRequestMessage;
+	public final fun getROLE ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthRoleDeleteResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthRoleDeleteResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthRoleGetRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthRoleGetRequestMessage;
+	public final fun getROLE ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthRoleGetResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthRoleGetResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getPERM ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthRoleGrantPermissionRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthRoleGrantPermissionRequestMessage;
+	public final fun getNAME ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getPERM ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthRoleGrantPermissionResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthRoleGrantPermissionResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthRoleListRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthRoleListRequestMessage;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthRoleListResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthRoleListResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getROLES ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthRoleRevokePermissionRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthRoleRevokePermissionRequestMessage;
+	public final fun getKEY ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getRANGE_END ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getROLE ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthRoleRevokePermissionResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthRoleRevokePermissionResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthService {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthService;
+	public final fun getAUTHENTICATE ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getAUTH_DISABLE ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getAUTH_ENABLE ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getAUTH_STATUS ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getROLE_ADD ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getROLE_DELETE ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getROLE_GET ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getROLE_GRANT_PERMISSION ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getROLE_LIST ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getROLE_REVOKE_PERMISSION ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getUSER_ADD ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getUSER_CHANGE_PASSWORD ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getUSER_DELETE ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getUSER_GET ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getUSER_GRANT_ROLE ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getUSER_LIST ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getUSER_REVOKE_ROLE ()Lcom/davils/kvant/core/protocol/Rpc;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthStatusRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthStatusRequestMessage;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthStatusResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthStatusResponseMessage;
+	public final fun getAUTH_REVISION ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getENABLED ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthUserAddRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthUserAddRequestMessage;
+	public final fun getHASHED_PASSWORD ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getNAME ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getOPTIONS ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getPASSWORD ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthUserAddResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthUserAddResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthUserChangePasswordRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthUserChangePasswordRequestMessage;
+	public final fun getHASHED_PASSWORD ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getNAME ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getPASSWORD ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthUserChangePasswordResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthUserChangePasswordResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthUserDeleteRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthUserDeleteRequestMessage;
+	public final fun getNAME ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthUserDeleteResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthUserDeleteResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthUserGetRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthUserGetRequestMessage;
+	public final fun getNAME ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthUserGetResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthUserGetResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getROLES ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthUserGrantRoleRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthUserGrantRoleRequestMessage;
+	public final fun getROLE ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getUSER ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthUserGrantRoleResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthUserGrantRoleResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthUserListRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthUserListRequestMessage;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthUserListResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthUserListResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getUSERS ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthUserRevokeRoleRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthUserRevokeRoleRequestMessage;
+	public final fun getNAME ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getROLE ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthUserRevokeRoleResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthUserRevokeRoleResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthenticateRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthenticateRequestMessage;
+	public final fun getNAME ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getPASSWORD ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/AuthenticateResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/AuthenticateResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getTOKEN ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/CampaignRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/CampaignRequestMessage;
+	public final fun getLEASE ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getNAME ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getVALUE ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/CampaignResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/CampaignResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getLEADER ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/ClusterService {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/ClusterService;
+	public final fun getMEMBER_ADD ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getMEMBER_LIST ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getMEMBER_PROMOTE ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getMEMBER_REMOVE ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getMEMBER_UPDATE ()Lcom/davils/kvant/core/protocol/Rpc;
+}
+
+public final class com/davils/kvant/core/protocol/schema/CompactionRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/CompactionRequestMessage;
+	public final fun getPHYSICAL ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getREVISION ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/CompactionResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/CompactionResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/CompareMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/CompareMessage;
+	public final fun getCREATE_REVISION ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getKEY ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getLEASE ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getMOD_REVISION ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getRANGE_END ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getRESULT ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getTARGET ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getVALUE ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getVERSION ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/CompareMessage$CompareResult {
+	public static final field EQUAL J
+	public static final field GREATER J
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/CompareMessage$CompareResult;
+	public static final field LESS J
+	public static final field NOT_EQUAL J
+}
+
+public final class com/davils/kvant/core/protocol/schema/CompareMessage$CompareTarget {
+	public static final field CREATE J
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/CompareMessage$CompareTarget;
+	public static final field LEASE J
+	public static final field MOD J
+	public static final field VALUE J
+	public static final field VERSION J
+}
+
+public final class com/davils/kvant/core/protocol/schema/DefragmentRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/DefragmentRequestMessage;
+}
+
+public final class com/davils/kvant/core/protocol/schema/DefragmentResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/DefragmentResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/DeleteRangeRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/DeleteRangeRequestMessage;
+	public final fun getKEY ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getPREV_KV ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getRANGE_END ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/DeleteRangeResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/DeleteRangeResponseMessage;
+	public final fun getDELETED ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getPREV_KVS ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/DowngradeInfoMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/DowngradeInfoMessage;
+	public final fun getENABLED ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getTARGET_VERSION ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/DowngradeRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/DowngradeRequestMessage;
+	public final fun getACTION ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getVERSION ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/DowngradeRequestMessage$DowngradeAction {
+	public static final field CANCEL J
+	public static final field ENABLE J
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/DowngradeRequestMessage$DowngradeAction;
+	public static final field VALIDATE J
+}
+
+public final class com/davils/kvant/core/protocol/schema/DowngradeResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/DowngradeResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getVERSION ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/ElectionService {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/ElectionService;
+	public final fun getCAMPAIGN ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getLEADER ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getOBSERVE ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getPROCLAIM ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getRESIGN ()Lcom/davils/kvant/core/protocol/Rpc;
+}
+
+public final class com/davils/kvant/core/protocol/schema/EventMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/EventMessage;
+	public final fun getKV ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getPREV_KV ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getTYPE ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/EventMessage$EventType {
+	public static final field DELETE J
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/EventMessage$EventType;
+	public static final field PUT J
+}
+
+public final class com/davils/kvant/core/protocol/schema/HashKVRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/HashKVRequestMessage;
+	public final fun getREVISION ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/HashKVResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/HashKVResponseMessage;
+	public final fun getCOMPACT_REVISION ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getHASH ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getHASH_REVISION ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/HashRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/HashRequestMessage;
+}
+
+public final class com/davils/kvant/core/protocol/schema/HashResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/HashResponseMessage;
+	public final fun getHASH ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/KeyValueMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/KeyValueMessage;
+	public final fun getCREATE_REVISION ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getKEY ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getLEASE ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getMOD_REVISION ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getVALUE ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getVERSION ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/KvService {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/KvService;
+	public final fun getCOMPACT ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getDELETE_RANGE ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getPUT ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getRANGE ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getRANGE_STREAM ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getTXN ()Lcom/davils/kvant/core/protocol/Rpc;
+}
+
+public final class com/davils/kvant/core/protocol/schema/LeaderKeyMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/LeaderKeyMessage;
+	public final fun getKEY ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getLEASE ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getNAME ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getREV ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/LeaderRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/LeaderRequestMessage;
+	public final fun getNAME ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/LeaderResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/LeaderResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getKV ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/LeaseGrantRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/LeaseGrantRequestMessage;
+	public final fun getID ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getTTL ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/LeaseGrantResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/LeaseGrantResponseMessage;
+	public final fun getERROR ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getID ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getTTL ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/LeaseKeepAliveRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/LeaseKeepAliveRequestMessage;
+	public final fun getID ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/LeaseKeepAliveResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/LeaseKeepAliveResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getID ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getTTL ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/LeaseLeasesRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/LeaseLeasesRequestMessage;
+}
+
+public final class com/davils/kvant/core/protocol/schema/LeaseLeasesResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/LeaseLeasesResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getLEASES ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/LeaseRevokeRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/LeaseRevokeRequestMessage;
+	public final fun getID ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/LeaseRevokeResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/LeaseRevokeResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/LeaseService {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/LeaseService;
+	public final fun getLEASE_GRANT ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getLEASE_KEEP_ALIVE ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getLEASE_LEASES ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getLEASE_REVOKE ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getLEASE_TIME_TO_LIVE ()Lcom/davils/kvant/core/protocol/Rpc;
+}
+
+public final class com/davils/kvant/core/protocol/schema/LeaseStatusMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/LeaseStatusMessage;
+	public final fun getID ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/LeaseTimeToLiveRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/LeaseTimeToLiveRequestMessage;
+	public final fun getID ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getKEYS ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/LeaseTimeToLiveResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/LeaseTimeToLiveResponseMessage;
+	public final fun getGRANTED_TTL ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getID ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getKEYS ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getTTL ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/LockRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/LockRequestMessage;
+	public final fun getLEASE ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getNAME ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/LockResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/LockResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getKEY ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/LockService {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/LockService;
+	public final fun getLOCK ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getUNLOCK ()Lcom/davils/kvant/core/protocol/Rpc;
+}
+
+public final class com/davils/kvant/core/protocol/schema/MaintenanceService {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/MaintenanceService;
+	public final fun getALARM ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getDEFRAGMENT ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getDOWNGRADE ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getHASH ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getHASH_KV ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getMOVE_LEADER ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getSNAPSHOT ()Lcom/davils/kvant/core/protocol/Rpc;
+	public final fun getSTATUS ()Lcom/davils/kvant/core/protocol/Rpc;
+}
+
+public final class com/davils/kvant/core/protocol/schema/MemberAddRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/MemberAddRequestMessage;
+	public final fun getIS_LEARNER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getPEER_URLS ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/MemberAddResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/MemberAddResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getMEMBER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getMEMBERS ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/MemberListRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/MemberListRequestMessage;
+	public final fun getLINEARIZABLE ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/MemberListResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/MemberListResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getMEMBERS ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/MemberMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/MemberMessage;
+	public final fun getCLIENT_URLS ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getID ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getIS_LEARNER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getNAME ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getPEER_URLS ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/MemberPromoteRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/MemberPromoteRequestMessage;
+	public final fun getID ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/MemberPromoteResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/MemberPromoteResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getMEMBERS ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/MemberRemoveRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/MemberRemoveRequestMessage;
+	public final fun getID ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/MemberRemoveResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/MemberRemoveResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getMEMBERS ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/MemberUpdateRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/MemberUpdateRequestMessage;
+	public final fun getID ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getPEER_URLS ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/MemberUpdateResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/MemberUpdateResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getMEMBERS ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/MoveLeaderRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/MoveLeaderRequestMessage;
+	public final fun getTARGET_ID ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/MoveLeaderResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/MoveLeaderResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/PermissionMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/PermissionMessage;
+	public final fun getKEY ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getPERM_TYPE ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getRANGE_END ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/PermissionMessage$Type {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/PermissionMessage$Type;
+	public static final field READ J
+	public static final field READWRITE J
+	public static final field WRITE J
+}
+
+public final class com/davils/kvant/core/protocol/schema/ProclaimRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/ProclaimRequestMessage;
+	public final fun getLEADER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getVALUE ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/ProclaimResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/ProclaimResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/PutRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/PutRequestMessage;
+	public final fun getIGNORE_LEASE ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getIGNORE_VALUE ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getKEY ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getLEASE ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getPREV_KV ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getVALUE ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/PutResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/PutResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getPREV_KV ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/RangeRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/RangeRequestMessage;
+	public final fun getCOUNT_ONLY ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getKEY ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getKEYS_ONLY ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getLIMIT ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getMAX_CREATE_REVISION ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getMAX_MOD_REVISION ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getMIN_CREATE_REVISION ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getMIN_MOD_REVISION ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getRANGE_END ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getREVISION ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getSERIALIZABLE ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getSORT_ORDER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getSORT_TARGET ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/RangeRequestMessage$SortOrder {
+	public static final field ASCEND J
+	public static final field DESCEND J
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/RangeRequestMessage$SortOrder;
+	public static final field NONE J
+}
+
+public final class com/davils/kvant/core/protocol/schema/RangeRequestMessage$SortTarget {
+	public static final field CREATE J
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/RangeRequestMessage$SortTarget;
+	public static final field KEY J
+	public static final field MOD J
+	public static final field VALUE J
+	public static final field VERSION J
+}
+
+public final class com/davils/kvant/core/protocol/schema/RangeResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/RangeResponseMessage;
+	public final fun getCOUNT ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getKVS ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getMORE ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/RangeStreamResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/RangeStreamResponseMessage;
+	public final fun getRANGE_RESPONSE ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/RequestOpMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/RequestOpMessage;
+	public final fun getREQUEST_DELETE_RANGE ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getREQUEST_PUT ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getREQUEST_RANGE ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getREQUEST_TXN ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/ResignRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/ResignRequestMessage;
+	public final fun getLEADER ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/ResignResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/ResignResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/ResponseHeaderMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/ResponseHeaderMessage;
+	public final fun getCLUSTER_ID ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getMEMBER_ID ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getRAFT_TERM ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getREVISION ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/ResponseOpMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/ResponseOpMessage;
+	public final fun getRESPONSE_DELETE_RANGE ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getRESPONSE_PUT ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getRESPONSE_RANGE ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getRESPONSE_TXN ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/SnapshotRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/SnapshotRequestMessage;
+}
+
+public final class com/davils/kvant/core/protocol/schema/SnapshotResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/SnapshotResponseMessage;
+	public final fun getBLOB ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getREMAINING_BYTES ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getVERSION ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/StatusRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/StatusRequestMessage;
+}
+
+public final class com/davils/kvant/core/protocol/schema/StatusResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/StatusResponseMessage;
+	public final fun getDB_SIZE ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getDB_SIZE_IN_USE ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getDB_SIZE_QUOTA ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getDOWNGRADE_INFO ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getERRORS ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getIS_LEARNER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getLEADER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getRAFT_APPLIED_INDEX ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getRAFT_INDEX ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getRAFT_TERM ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getSTORAGE_VERSION ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getVERSION ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/TxnRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/TxnRequestMessage;
+	public final fun getCOMPARE ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getFAILURE ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getSUCCESS ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/TxnResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/TxnResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getRESPONSES ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getSUCCEEDED ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/UnlockRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/UnlockRequestMessage;
+	public final fun getKEY ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/UnlockResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/UnlockResponseMessage;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/UserAddOptionsMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/UserAddOptionsMessage;
+	public final fun getNO_PASSWORD ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/WatchCancelRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/WatchCancelRequestMessage;
+	public final fun getWATCH_ID ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/WatchCreateRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/WatchCreateRequestMessage;
+	public final fun getFILTERS ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getFRAGMENT ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getKEY ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getPREV_KV ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getPROGRESS_NOTIFY ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getRANGE_END ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getSTART_REVISION ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getWATCH_ID ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/WatchCreateRequestMessage$FilterType {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/WatchCreateRequestMessage$FilterType;
+	public static final field NODELETE J
+	public static final field NOPUT J
+}
+
+public final class com/davils/kvant/core/protocol/schema/WatchProgressRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/WatchProgressRequestMessage;
+}
+
+public final class com/davils/kvant/core/protocol/schema/WatchRequestMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/WatchRequestMessage;
+	public final fun getCANCEL_REQUEST ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getCREATE_REQUEST ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getPROGRESS_REQUEST ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/WatchResponseMessage : com/davils/kvant/core/protocol/Schema {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/WatchResponseMessage;
+	public final fun getCANCELED ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getCANCEL_REASON ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getCOMPACT_REVISION ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getCREATED ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getEVENTS ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getFRAGMENT ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getHEADER ()Lcom/davils/kvant/core/protocol/Field;
+	public final fun getWATCH_ID ()Lcom/davils/kvant/core/protocol/Field;
+}
+
+public final class com/davils/kvant/core/protocol/schema/WatchService {
+	public static final field INSTANCE Lcom/davils/kvant/core/protocol/schema/WatchService;
+	public final fun getWATCH ()Lcom/davils/kvant/core/protocol/Rpc;
+}
+
+public abstract interface com/davils/kvant/core/security/Authentication : com/davils/kore/core/validation/Validatable {
+	public fun validate (Lcom/davils/kore/core/validation/ValidationScope;)V
+}
+
+public final class com/davils/kvant/core/security/Authentication$Certificate : com/davils/kvant/core/security/Authentication {
+	public static final field INSTANCE Lcom/davils/kvant/core/security/Authentication$Certificate;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/security/Authentication$None : com/davils/kvant/core/security/Authentication {
+	public static final field INSTANCE Lcom/davils/kvant/core/security/Authentication$None;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/security/Authentication$Password : com/davils/kvant/core/security/Authentication {
+	public fun <init> (Ljava/lang/String;Lcom/davils/krypt/core/SecretText;)V
+	public final fun getPassword ()Lcom/davils/krypt/core/SecretText;
+	public final fun getUser ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+	public fun validate (Lcom/davils/kore/core/validation/ValidationScope;)V
+}
+
+public final class com/davils/kvant/core/security/Authentication$Token : com/davils/kvant/core/security/Authentication {
+	public fun <init> (Lcom/davils/krypt/core/SecretText;)V
+	public final fun getToken ()Lcom/davils/krypt/core/SecretText;
+	public fun toString ()Ljava/lang/String;
+	public fun validate (Lcom/davils/kore/core/validation/ValidationScope;)V
+}
+
+public abstract interface com/davils/kvant/core/security/TransportSecurity {
+}
+
+public final class com/davils/kvant/core/security/TransportSecurity$Plaintext : com/davils/kvant/core/security/TransportSecurity {
+	public static final field INSTANCE Lcom/davils/kvant/core/security/TransportSecurity$Plaintext;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/security/TransportSecurity$Tls : com/davils/kvant/core/security/TransportSecurity {
+	public fun <init> (Lcom/davils/krypt/tls/TlsContext;)V
+	public final fun getContext ()Lcom/davils/krypt/tls/TlsContext;
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface com/davils/kvant/core/telemetry/ClientEvent : com/davils/konfetti/core/Event {
+	public static final field Companion Lcom/davils/kvant/core/telemetry/ClientEvent$Companion;
+	public abstract fun getClient ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/telemetry/ClientEvent$Companion {
+	public final fun getTOPIC ()Lcom/davils/konfetti/core/TopicKey;
+}
+
+public final class com/davils/kvant/core/telemetry/ClientEvent$EndpointRefused : com/davils/kvant/core/telemetry/ClientEvent {
+	public synthetic fun <init> (Ljava/lang/String;Lcom/davils/kvant/core/endpoint/Endpoint;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getClient ()Ljava/lang/String;
+	public final fun getCode-J_S2PC0 ()Ljava/lang/String;
+	public final fun getEndpoint ()Lcom/davils/kvant/core/endpoint/Endpoint;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/telemetry/ClientEvent$EndpointsChanged : com/davils/kvant/core/telemetry/ClientEvent {
+	public fun <init> (Ljava/lang/String;Ljava/util/List;)V
+	public fun getClient ()Ljava/lang/String;
+	public final fun getEndpoints ()Ljava/util/List;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/telemetry/ClientEvent$LeaseLost : com/davils/kvant/core/telemetry/ClientEvent {
+	public fun <init> (Ljava/lang/String;J)V
+	public fun getClient ()Ljava/lang/String;
+	public final fun getLease ()J
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/telemetry/ClientEvent$OutcomeUnknown : com/davils/kvant/core/telemetry/ClientEvent {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/davils/kvant/core/failure/StatusCode;)V
+	public fun getClient ()Ljava/lang/String;
+	public final fun getCode ()Lcom/davils/kvant/core/failure/StatusCode;
+	public final fun getMethod ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/telemetry/ClientEvent$Retrying : com/davils/kvant/core/telemetry/ClientEvent {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;ILcom/davils/kvant/core/failure/StatusCode;)V
+	public final fun getAttempt ()I
+	public fun getClient ()Ljava/lang/String;
+	public final fun getCode ()Lcom/davils/kvant/core/failure/StatusCode;
+	public final fun getMethod ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/telemetry/ClientEvent$TokenRefreshed : com/davils/kvant/core/telemetry/ClientEvent {
+	public fun <init> (Ljava/lang/String;)V
+	public fun getClient ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/telemetry/ClientEvent$WatchResumed : com/davils/kvant/core/telemetry/ClientEvent {
+	public fun <init> (Ljava/lang/String;J)V
+	public fun getClient ()Ljava/lang/String;
+	public final fun getRevision ()J
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/telemetry/Telemetry {
+	public static final field Companion Lcom/davils/kvant/core/telemetry/Telemetry$Companion;
+	public final fun getEvents ()Lcom/davils/konfetti/core/EventBus;
+	public final fun getMeters ()Lcom/davils/kollect/core/MeterRegistry;
+	public final fun getTracer ()Lcom/davils/kollect/core/trace/Tracer;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/telemetry/Telemetry$Companion {
+	public final fun getNone ()Lcom/davils/kvant/core/telemetry/Telemetry;
+}
+
+public final class com/davils/kvant/core/telemetry/TelemetryBuilder {
+	public final fun events (Lcom/davils/konfetti/core/EventBus;)V
+	public final fun getTracer ()Lcom/davils/kollect/core/trace/Tracer;
+	public final fun meters (Lcom/davils/kollect/core/MeterRegistry;)V
+	public final fun setTracer (Lcom/davils/kollect/core/trace/Tracer;)V
+}
+
+public final class com/davils/kvant/core/txn/ConditionsBuilder {
+	public final fun createRevision (Lkotlinx/io/bytestring/ByteString;)Lcom/davils/kvant/core/txn/NumericComparison;
+	public final fun lease (Lkotlinx/io/bytestring/ByteString;)Lcom/davils/kvant/core/txn/NumericComparison;
+	public final fun modRevision (Lkotlinx/io/bytestring/ByteString;)Lcom/davils/kvant/core/txn/NumericComparison;
+	public final fun value (Lkotlinx/io/bytestring/ByteString;)Lcom/davils/kvant/core/txn/ValueComparison;
+	public final fun version (Lkotlinx/io/bytestring/ByteString;)Lcom/davils/kvant/core/txn/NumericComparison;
+}
+
+public final class com/davils/kvant/core/txn/NumericComparison {
+	public final fun eq (J)V
+	public final fun gt (J)V
+	public final fun lt (J)V
+	public final fun ne (J)V
+	public final fun prefix ()Lcom/davils/kvant/core/txn/NumericComparison;
+}
+
+public abstract interface com/davils/kvant/core/txn/OperationResult {
+}
+
+public final class com/davils/kvant/core/txn/OperationResult$Deleted : com/davils/kvant/core/txn/OperationResult {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getResult ()Lcom/davils/kvant/core/kv/DeleteResult;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/txn/OperationResult$Got : com/davils/kvant/core/txn/OperationResult {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getResult ()Lcom/davils/kvant/core/kv/GetResult;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/txn/OperationResult$Nested : com/davils/kvant/core/txn/OperationResult {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getResult ()Lcom/davils/kvant/core/txn/TxnResult;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/txn/OperationResult$Put : com/davils/kvant/core/txn/OperationResult {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getResult ()Lcom/davils/kvant/core/kv/PutResult;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/txn/OperationsBuilder {
+	public final fun delete (Lkotlinx/io/bytestring/ByteString;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun delete$default (Lcom/davils/kvant/core/txn/OperationsBuilder;Lkotlinx/io/bytestring/ByteString;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public final fun get (Lkotlinx/io/bytestring/ByteString;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun get$default (Lcom/davils/kvant/core/txn/OperationsBuilder;Lkotlinx/io/bytestring/ByteString;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public final fun put (Lkotlinx/io/bytestring/ByteString;Lkotlinx/io/bytestring/ByteString;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun put$default (Lcom/davils/kvant/core/txn/OperationsBuilder;Lkotlinx/io/bytestring/ByteString;Lkotlinx/io/bytestring/ByteString;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public final fun txn (Lkotlin/jvm/functions/Function1;)V
+}
+
+public final class com/davils/kvant/core/txn/TxnBuilder {
+	public fun <init> ()V
+	public synthetic fun <init> (IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun otherwise (Lkotlin/jvm/functions/Function1;)V
+	public final fun then (Lkotlin/jvm/functions/Function1;)V
+	public final fun whenever (Lkotlin/jvm/functions/Function1;)V
+}
+
+public final class com/davils/kvant/core/txn/TxnResult {
+	public static final field PRIME I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHeader ()Lcom/davils/kvant/core/kv/ResponseHeader;
+	public final fun getResults ()Ljava/util/List;
+	public fun hashCode ()I
+	public final fun isSucceeded ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/txn/ValueComparison {
+	public final fun eq (Lkotlinx/io/bytestring/ByteString;)V
+	public final fun gt (Lkotlinx/io/bytestring/ByteString;)V
+	public final fun lt (Lkotlinx/io/bytestring/ByteString;)V
+	public final fun ne (Lkotlinx/io/bytestring/ByteString;)V
+	public final fun prefix ()Lcom/davils/kvant/core/txn/ValueComparison;
+}
+
+public final class com/davils/kvant/core/watch/WatchBuilder {
+	public final fun fromKey ()V
+	public final fun getStartRevision ()J
+	public final fun isDeleteIgnored ()Z
+	public final fun isIsolated ()Z
+	public final fun isPreviousReturned ()Z
+	public final fun isProgressNotified ()Z
+	public final fun isPutIgnored ()Z
+	public final fun prefix ()V
+	public final fun range (Lkotlinx/io/bytestring/ByteString;)V
+	public final fun setDeleteIgnored (Z)V
+	public final fun setIsolated (Z)V
+	public final fun setPreviousReturned (Z)V
+	public final fun setProgressNotified (Z)V
+	public final fun setPutIgnored (Z)V
+	public final fun setStartRevision (J)V
+}
+
+public final class com/davils/kvant/core/watch/WatchEvent {
+	public static final field PRIME I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getKv ()Lcom/davils/kvant/core/kv/KeyValue;
+	public final fun getPrevious ()Lcom/davils/kvant/core/kv/KeyValue;
+	public final fun getType ()Lcom/davils/kvant/core/watch/WatchEventType;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/core/watch/WatchEventType : java/lang/Enum {
+	public static final field Companion Lcom/davils/kvant/core/watch/WatchEventType$Companion;
+	public static final field DELETE Lcom/davils/kvant/core/watch/WatchEventType;
+	public static final field PUT Lcom/davils/kvant/core/watch/WatchEventType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getNumber ()I
+	public static fun valueOf (Ljava/lang/String;)Lcom/davils/kvant/core/watch/WatchEventType;
+	public static fun values ()[Lcom/davils/kvant/core/watch/WatchEventType;
+}
+
+public final class com/davils/kvant/core/watch/WatchResponse {
+	public static final field PRIME I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEvents ()Ljava/util/List;
+	public final fun getHeader ()Lcom/davils/kvant/core/kv/ResponseHeader;
+	public fun hashCode ()I
+	public final fun isProgressNotify ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface com/davils/kvant/core/watch/Watcher {
+	public abstract fun requestProgress (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun watch (Lkotlinx/io/bytestring/ByteString;Lkotlin/jvm/functions/Function1;)Lkotlinx/coroutines/flow/Flow;
+	public static synthetic fun watch$default (Lcom/davils/kvant/core/watch/Watcher;Lkotlinx/io/bytestring/ByteString;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lkotlinx/coroutines/flow/Flow;
+}
+
