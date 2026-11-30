@@ -20,6 +20,7 @@ import com.davils.krypt.tls.ClientAuthentication
 import com.davils.krypt.tls.TlsContext
 import com.davils.krypt.tls.TlsRole
 import com.davils.krypt.tls.tls
+import com.davils.kvant.core.config.ClientConfigurationBuilder
 import com.davils.kvant.core.failure.EtcdException
 import com.davils.kvant.core.failure.EtcdFailure
 import com.davils.kvant.core.fixture.countOf
@@ -31,12 +32,26 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.coroutineScope
+import java.util.concurrent.Executors
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 private const val KEY: String = "/net"
 private const val LOCALHOST: String = "localhost"
 private const val LOOPBACK: String = "127.0.0.1"
+
+private val singleThreaded: ClientConfigurationBuilder.() -> Unit = {
+    ioThreads = 1
+    threadFactory = Executors.defaultThreadFactory()
+}
+
+private fun ClientConfigurationBuilder.impatient() {
+    timeouts {
+        connect = 500.milliseconds
+        call = 2.seconds
+    }
+    resilience { retry { maxAttempts = 1 } }
+}
 
 private suspend fun serverOf(pki: TestPki, authentication: ClientAuthentication): TlsContext {
     val identity = pki.server(LOCALHOST, LOOPBACK)
@@ -56,7 +71,7 @@ class TransportTest : FunSpec({
             isServedOverNetwork = true
         }.use { etcd ->
             coroutineScope {
-                etcd.client(this) { ioThreads = 1 }.use { client ->
+                etcd.client(this, configure = singleThreaded).use { client ->
                     client.kv.write(KEY to "1")
                     client.kv.countOf(KEY) shouldBe 1L
                     client.shutdown()
@@ -71,17 +86,17 @@ class TransportTest : FunSpec({
         val identity = pki.client("app")
         testEtcd { tls = server }.use { etcd ->
             coroutineScope {
-                etcd
-                    .client(this) {
-                        tls(pki.crypto) {
-                            identities = listOf(identity)
-                            trust { anchors = listOf(pki.anchor) }
-                        }
-                        certificate()
-                    }.use { client ->
-                        client.kv.write(KEY to "1")
-                        client.kv.countOf(KEY) shouldBe 1L
+                val mutual: ClientConfigurationBuilder.() -> Unit = {
+                    tls(pki.crypto) {
+                        identities = listOf(identity)
+                        trust { anchors = listOf(pki.anchor) }
                     }
+                    certificate()
+                }
+                etcd.client(this, configure = mutual).use { client ->
+                    client.kv.write(KEY to "1")
+                    client.kv.countOf(KEY) shouldBe 1L
+                }
             }
         }
     }
@@ -92,25 +107,14 @@ class TransportTest : FunSpec({
         val server = serverOf(pki, ClientAuthentication.None)
         testEtcd { tls = server }.use { etcd ->
             coroutineScope {
-                val untrusting = etcd.client(this) {
+                val untrusting: ClientConfigurationBuilder.() -> Unit = {
                     tls(stranger.crypto) { trust { anchors = listOf(stranger.anchor) } }
-                    timeouts {
-                        connect = 500.milliseconds
-                        call = 2.seconds
-                    }
-                    resilience { retry { maxAttempts = 1 } }
+                    impatient()
                 }
-                untrusting.use { client ->
+                etcd.client(this, configure = untrusting).use { client ->
                     shouldThrow<EtcdException> { client.kv.countOf(KEY) }.failure shouldBe EtcdFailure.Unreachable
                 }
-                val system = etcd.client(this) {
-                    timeouts {
-                        connect = 500.milliseconds
-                        call = 2.seconds
-                    }
-                    resilience { retry { maxAttempts = 1 } }
-                }
-                system.use { client ->
+                etcd.client(this) { impatient() }.use { client ->
                     shouldThrow<EtcdException> { client.kv.countOf(KEY) }.failure shouldBe EtcdFailure.Unreachable
                 }
             }

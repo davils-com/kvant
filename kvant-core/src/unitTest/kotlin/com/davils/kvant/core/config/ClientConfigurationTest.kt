@@ -134,6 +134,10 @@ class ClientConfigurationTest : FunSpec({
             codes shouldContain ClientViolationCodes.INVALID_LIMIT
             codes shouldContain ClientViolationCodes.VERSION_TOO_OLD
             failure.message shouldNotContain "not an endpoint"
+            codesOf {
+                endpoints(SECURE)
+                limits { maxRequestBytes = Int.MAX_VALUE }
+            } shouldContain ClientViolationCodes.INVALID_LIMIT
         }
 
         test("validates its discovery") {
@@ -171,6 +175,7 @@ class ClientConfigurationTest : FunSpec({
                 memberSync { interval = 1.seconds }
             }
             valid.token(SecretText.of("jwt"))
+            valid.tls(Crypto()) { trust { isSystemIncluded = true } }
             valid.telemetry { }
             val configuration = valid.build()
             val shown = configuration.toString()

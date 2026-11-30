@@ -163,6 +163,10 @@ class MessageCodecTest : FunSpec({
             rejects(0x3A, 0x05, 0x01).message shouldContain "length exceeds"
         }
 
+        test("with a negative length are refused") {
+            rejects(0x3A, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x01)
+        }
+
         test("with a fixed value beyond the message are refused") {
             rejects(0xF9, 0x01, 0x01).message shouldContain "exceeds its message"
         }

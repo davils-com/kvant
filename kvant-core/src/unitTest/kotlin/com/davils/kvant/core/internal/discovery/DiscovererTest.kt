@@ -20,6 +20,7 @@ import com.davils.kvant.core.config.ClientConfigurationBuilder
 import com.davils.kvant.core.endpoint.Discovery
 import com.davils.kvant.core.endpoint.DiscoveryBuilder
 import com.davils.kvant.core.endpoint.DnsSrv
+import com.davils.kvant.core.endpoint.Endpoint
 import com.davils.kvant.core.internal.client.Reporter
 import com.davils.kvant.core.internal.discovery.fixture.UnreachableCluster
 import com.davils.kvant.core.internal.discovery.fixture.idlePool
@@ -29,10 +30,11 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.concurrent.Executors
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -74,7 +76,8 @@ class DiscovererTest : FunSpec({
 
         test("answers become endpoints ordered by priority and weight") {
             val answers = listOf("20 1 2379 b.example.com.", "10 5 2379 a.example.com.", "10 9 2380 c.example.com.")
-            val endpoints = endpointsOf(lookupOf(), answers).orEmpty().map { it.toString() }
+            val found = endpointsOf(lookupOf(), answers).orEmpty()
+            val endpoints = found.map(Endpoint::toString)
             endpoints shouldContainExactly listOf(
                 "https://c.example.com:2380",
                 "https://a.example.com:2379",
@@ -84,13 +87,17 @@ class DiscovererTest : FunSpec({
             endpointsOf(lookupOf(), listOf("garbage")).shouldBeNull()
             endpointsOf(lookupOf(), List(65) { index -> "1 1 2379 m$index.example.com." }).shouldBeNull()
             val plain = discoveryOf { dnsSrv(DOMAIN) { isSecure = false } }.dnsSrv ?: error(DOMAIN)
-            endpointsOf(plain, listOf(ANSWER)).orEmpty().single().isSecure shouldBe false
+            val plainFound = endpointsOf(plain, listOf(ANSWER)).orEmpty()
+            plainFound.single().isSecure shouldBe false
         }
     }
 
     test("a lookup of a name that does not exist finds nothing") {
-        val answers = SrvLookup.jndi(Dispatchers.IO).answers("_etcd-client-ssl._tcp.kvant.invalid")
-        answers.orEmpty() shouldBe emptyList()
+        val executor = Executors.newSingleThreadExecutor()
+        executor.asCoroutineDispatcher().use { dispatcher ->
+            val answers = SrvLookup.jndi(dispatcher).answers("_etcd-client-ssl._tcp.kvant.invalid")
+            answers.orEmpty() shouldBe emptyList()
+        }
     }
 
     context("a discoverer") {
@@ -104,6 +111,12 @@ class DiscovererTest : FunSpec({
 
         test("keeps its endpoints when the members cannot be listed") {
             discovererOf(discoveryOf { static("https://etcd:2379") }, null).refreshFromMembers() shouldBe false
+        }
+
+        test("looks up once without a refresh interval") {
+            val discoverer = discovererOf(discoveryOf { dnsSrv(DOMAIN) }, listOf(ANSWER))
+            coroutineScope { discoverer.start(this) }
+            discoverer.refreshFromDns(lookupOf()) shouldBe false
         }
 
         test("looks up and synchronises in the background") {

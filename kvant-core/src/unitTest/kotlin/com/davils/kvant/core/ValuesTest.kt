@@ -492,7 +492,11 @@ class ValuesTest : FunSpec({
     test("Permission compares every property") {
         val base = Permission(type = PermissionType.READ, key = "a".bytes, rangeEnd = "a".bytes)
         base shouldBe Permission(type = PermissionType.READ, key = "a".bytes, rangeEnd = "a".bytes)
-        base.hashCode() shouldBe Permission(type = PermissionType.READ, key = "a".bytes, rangeEnd = "a".bytes).hashCode()
+        base.hashCode() shouldBe Permission(
+            type = PermissionType.READ,
+            key = "a".bytes,
+            rangeEnd = "a".bytes,
+        ).hashCode()
         base.toString() shouldContain "Permission("
         base.equals("text") shouldBe false
         base shouldNotBe Permission(type = PermissionType.WRITE, key = "a".bytes, rangeEnd = "a".bytes)
