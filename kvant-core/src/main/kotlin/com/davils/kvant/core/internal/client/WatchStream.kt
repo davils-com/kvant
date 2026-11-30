@@ -86,7 +86,9 @@ internal class WatchStream(
     suspend fun remove(subscription: Subscription) {
         lock.withLock {
             if (subscriptions.remove(subscription.id) == null) return@withLock
-            current?.send(invoker.encoded(cancelOf(subscription.id)))
+            val stream = current ?: return@withLock
+            if (subscriptions.isEmpty()) return@withLock stream.cancel()
+            stream.send(invoker.encoded(cancelOf(subscription.id)))
         }
     }
 
@@ -105,7 +107,8 @@ internal class WatchStream(
         while (isNeeded()) {
             val opened = try {
                 invoker.duplex(WatchService.WATCH, endpoint = null)
-            } catch (expectedUnreachable: EtcdException) {
+            } catch (refused: EtcdException) {
+                if (isFinal(refused.failure)) failAll(refused)
                 null
             }
             if (opened != null) followed(opened)
@@ -118,8 +121,7 @@ internal class WatchStream(
         try {
             resumed(stream)
             stream.request(1)
-            val closed = read(stream)
-            closed?.let { event -> judged(event) }
+            judged(read(stream))
         } finally {
             withContext(NonCancellable) { lock.withLock { current = null } }
             stream.cancel()
@@ -140,13 +142,14 @@ internal class WatchStream(
         }
     }
 
-    private suspend fun read(stream: Duplex): StreamEvent.Closed? {
-        for (event in stream.inbox) {
-            if (event is StreamEvent.Closed) return event
-            dispatched((event as StreamEvent.Received).message)
+    private suspend fun read(stream: Duplex): StreamEvent.Closed {
+        var event = stream.inbox.receive()
+        while (event is StreamEvent.Received) {
+            dispatched(event.message)
             stream.request(1)
+            event = stream.inbox.receive()
         }
-        return null
+        return event as StreamEvent.Closed
     }
 
     private suspend fun judged(closed: StreamEvent.Closed) {

@@ -42,7 +42,7 @@ internal class WatchHub(
         val stream = streamFor(spec)
         stream.add(subscription)
         try {
-            for (response in subscription.outbox) emit(response)
+            while (true) emit(subscription.outbox.receive())
         } finally {
             withContext(NonCancellable) {
                 stream.remove(subscription)

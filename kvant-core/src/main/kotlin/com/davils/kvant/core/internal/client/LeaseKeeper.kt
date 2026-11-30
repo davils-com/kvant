@@ -64,7 +64,7 @@ internal class LeaseKeeper(
         val updates = Channel<Duration>(Channel.CONFLATED)
         register(id, updates)
         try {
-            for (ttl in updates) emit(ttl)
+            while (true) emit(updates.receive())
         } finally {
             withContext(NonCancellable) { unregister(id, updates) }
         }
@@ -87,7 +87,12 @@ internal class LeaseKeeper(
 
     private suspend fun pumped() {
         while (isNeeded()) {
-            val opened = runCatchingEtcd { invoker.duplex(LeaseService.LEASE_KEEP_ALIVE, endpoint = null) }
+            val opened = try {
+                invoker.duplex(LeaseService.LEASE_KEEP_ALIVE, endpoint = null)
+            } catch (refused: EtcdException) {
+                if (isFinal(refused.failure)) failAll(refused)
+                null
+            }
             if (opened != null) renewing(opened)
             expireOverdue()
             delay(REOPEN_DELAY)
@@ -113,10 +118,11 @@ internal class LeaseKeeper(
     }
 
     private suspend fun read(opened: Opened) {
-        for (event in opened.stream.inbox) {
-            if (event is StreamEvent.Closed) return
-            renewed((event as StreamEvent.Received).message)
+        var event = opened.stream.inbox.receive()
+        while (event is StreamEvent.Received) {
+            renewed(event.message)
             opened.stream.request(1)
+            event = opened.stream.inbox.receive()
         }
     }
 
@@ -150,6 +156,13 @@ internal class LeaseKeeper(
         reporter.publish { ClientEvent.LeaseLost(reporter.client, lease.id) }
     }
 
+    private suspend fun failAll(failure: EtcdException) {
+        lock.withLock {
+            kept.values.forEach { lease -> lease.subscribers.forEach { subscriber -> subscriber.close(failure) } }
+            kept.clear()
+        }
+    }
+
     private suspend fun hasLeases(): Boolean = lock.withLock { kept.isNotEmpty() }
 
     private suspend fun isNeeded(): Boolean = lock.withLock {
@@ -162,11 +175,5 @@ internal class LeaseKeeper(
         fun requestOf(id: Long): Message = message(
             LeaseKeepAliveRequestMessage,
         ) { set(LeaseKeepAliveRequestMessage.ID, id) }
-
-        suspend fun <T> runCatchingEtcd(block: suspend () -> T): T? = try {
-            block()
-        } catch (expectedUnavailable: EtcdException) {
-            null
-        }
     }
 }

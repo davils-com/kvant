@@ -37,6 +37,12 @@ private val LOST_IN_FLIGHT: Set<ServerError> = setOf(
 
 private val READ_TRANSPORT_RETRIES: Set<StatusCode> = setOf(StatusCode.UNAVAILABLE, StatusCode.UNKNOWN)
 
+internal fun isFinal(failure: EtcdFailure): Boolean {
+    val error = (failure as? EtcdFailure.Server)?.error ?: return false
+    val isRepeatable = error.isRefusedBeforeApply || error in LOST_IN_FLIGHT || error in AUTH_ERRORS
+    return !isRepeatable
+}
+
 internal fun verdictOf(status: Status, isWrite: Boolean): Verdict {
     val code = StatusCode.of(status.code.value())
     val error = ServerError.of(status.description.orEmpty())
