@@ -54,7 +54,7 @@ public class Message internal constructor(public val schema: Schema, private val
      * @throws IllegalArgumentException if the field does not belong to [schema] or is of another kind.
      * @since 1.0.0
      */
-    public fun long(field: Field): Long = single(field, FieldKind::isScalar) as Long? ?: 0L
+    public fun long(field: Field): Long = single(field, FieldKind::isScalar) as? Long ?: 0L
 
     /**
      * Reads a boolean field.
@@ -64,7 +64,7 @@ public class Message internal constructor(public val schema: Schema, private val
      * @throws IllegalArgumentException if the field does not belong to [schema] or is of another kind.
      * @since 1.0.0
      */
-    public fun bool(field: Field): Boolean = single(field) { kind -> kind == FieldKind.BOOL } as Boolean? ?: false
+    public fun bool(field: Field): Boolean = single(field) { kind -> kind == FieldKind.BOOL } == true
 
     /**
      * Reads a bytes field.
@@ -75,7 +75,7 @@ public class Message internal constructor(public val schema: Schema, private val
      * @since 1.0.0
      */
     public fun bytes(field: Field): ByteString =
-        single(field) { kind -> kind == FieldKind.BYTES } as ByteString? ?: EMPTY_BYTES
+        single(field) { kind -> kind == FieldKind.BYTES } as? ByteString ?: EMPTY_BYTES
 
     /**
      * Reads a string field.
@@ -85,7 +85,7 @@ public class Message internal constructor(public val schema: Schema, private val
      * @throws IllegalArgumentException if the field does not belong to [schema] or is of another kind.
      * @since 1.0.0
      */
-    public fun string(field: Field): String = single(field) { kind -> kind == FieldKind.STRING } as String? ?: ""
+    public fun string(field: Field): String = (single(field) { kind -> kind == FieldKind.STRING } as? String).orEmpty()
 
     /**
      * Reads a message field.
@@ -95,7 +95,7 @@ public class Message internal constructor(public val schema: Schema, private val
      * @throws IllegalArgumentException if the field does not belong to [schema] or is of another kind.
      * @since 1.0.0
      */
-    public fun message(field: Field): Message? = single(field) { kind -> kind == FieldKind.MESSAGE } as Message?
+    public fun child(field: Field): Message? = single(field) { kind -> kind == FieldKind.MESSAGE } as? Message
 
     /**
      * Reads a repeated numeric or enum field.
@@ -188,7 +188,7 @@ public class Message internal constructor(public val schema: Schema, private val
     private fun <T> repeated(field: Field, accepts: (FieldKind) -> Boolean): List<T> {
         require(field.isRepeated && accepts(field.kind)) { "The field is not of the requested kind" }
         @Suppress("UNCHECKED_CAST")
-        return valueOf(field) as List<T>? ?: emptyList()
+        return (valueOf(field) as? List<T>).orEmpty()
     }
 
     private companion object {

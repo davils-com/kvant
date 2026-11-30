@@ -44,11 +44,13 @@ import com.davils.kvant.core.watch.WatchEvent
 import com.davils.kvant.core.watch.WatchResponse
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.ClosedSendChannelException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -119,7 +121,7 @@ internal class WatchStream(
             val closed = read(stream)
             closed?.let { event -> judged(event) }
         } finally {
-            lock.withLock { current = null }
+            withContext(NonCancellable) { lock.withLock { current = null } }
             stream.cancel()
         }
     }
@@ -156,7 +158,7 @@ internal class WatchStream(
 
     private suspend fun dispatched(response: Message) {
         val id = response.long(WatchResponseMessage.WATCH_ID)
-        val header = headerOf(response.message(WatchResponseMessage.HEADER))
+        val header = headerOf(response.child(WatchResponseMessage.HEADER))
         if (id == BROADCAST) return broadcast(WatchResponse(header, emptyList()))
         val subscription = lock.withLock { subscriptions[id] }
         subscription?.let { found -> handled(found, response, header) }
@@ -204,7 +206,7 @@ internal class WatchStream(
         val isProgress = response.events.isEmpty()
         if (fresh.isEmpty() && !isProgress) return
         val last = fresh.lastOrNull()?.kv
-        subscription.next = last?.modRevision?.plus(1) ?: maxOf(subscription.next, revision + 1)
+        subscription.next = last?.run { modRevision + 1 } ?: maxOf(a = subscription.next, b = revision + 1)
         sent(subscription, WatchResponse(response.header, fresh))
     }
 
@@ -233,7 +235,11 @@ internal class WatchStream(
         }
 
         fun createOf(subscription: Subscription): Message = message(WatchRequestMessage) {
-            val create = subscription.spec.toMessage(subscription.space, subscription.id, subscription.next)
+            val create = subscription.spec.toMessage(
+                space = subscription.space,
+                watchId = subscription.id,
+                startAt = subscription.next,
+            )
             set(WatchRequestMessage.CREATE_REQUEST, create)
         }
 

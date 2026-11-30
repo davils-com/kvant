@@ -30,30 +30,22 @@ import com.davils.kvant.core.kv.ResponseHeader
  *
  * @property header the header of the answer, naming the member.
  * @property version the version of etcd the member runs, such as `3.6.17`.
- * @property dbSize the size of the database file, in bytes.
- * @property dbSizeInUse the bytes of the database in use, which defragmentation can reach.
- * @property dbSizeQuota the quota of the database, in bytes; 0 for etcd before 3.6.
- * @property leader the ID of the leader the member knows, or 0 for none.
- * @property raftIndex the raft index of the member.
- * @property raftTerm the raft term of the member.
- * @property raftAppliedIndex the raft index the member applied.
- * @property isLearner whether the member is a learner.
  * @property storageVersion the version of the storage format; empty for etcd before 3.6.
+ * @property database the space the database takes.
+ * @property raft how far the raft log has come.
+ * @property leader the ID of the leader the member knows, or 0 for none.
+ * @property isLearner whether the member is a learner.
  * @since 1.0.0
  */
 public class ServerStatus internal constructor(
     public val header: ResponseHeader,
     public val version: String,
-    public val dbSize: Long,
-    public val dbSizeInUse: Long,
-    public val dbSizeQuota: Long,
+    public val storageVersion: String,
+    public val database: DatabaseUsage,
+    public val raft: RaftProgress,
     public val leader: Long,
-    public val raftIndex: Long,
-    public val raftTerm: Long,
-    public val raftAppliedIndex: Long,
     errorsValues: List<String>,
     public val isLearner: Boolean,
-    public val storageVersion: String,
 ) {
     /**
      * The errors the member reports, such as a raised alarm.
@@ -79,16 +71,12 @@ public class ServerStatus internal constructor(
     override fun equals(other: Any?): Boolean = other is ServerStatus &&
         other.header == header &&
         other.version == version &&
-        other.dbSize == dbSize &&
-        other.dbSizeInUse == dbSizeInUse &&
-        other.dbSizeQuota == dbSizeQuota &&
+        other.storageVersion == storageVersion &&
+        other.database == database &&
+        other.raft == raft &&
         other.leader == leader &&
-        other.raftIndex == raftIndex &&
-        other.raftTerm == raftTerm &&
-        other.raftAppliedIndex == raftAppliedIndex &&
         other.errors == errors &&
-        other.isLearner == isLearner &&
-        other.storageVersion == storageVersion
+        other.isLearner == isLearner
 
     /**
      * Combines every property.
@@ -99,16 +87,12 @@ public class ServerStatus internal constructor(
     override fun hashCode(): Int {
         var result = header.hashCode()
         result = result * PRIME + version.hashCode()
-        result = result * PRIME + dbSize.hashCode()
-        result = result * PRIME + dbSizeInUse.hashCode()
-        result = result * PRIME + dbSizeQuota.hashCode()
+        result = result * PRIME + storageVersion.hashCode()
+        result = result * PRIME + database.hashCode()
+        result = result * PRIME + raft.hashCode()
         result = result * PRIME + leader.hashCode()
-        result = result * PRIME + raftIndex.hashCode()
-        result = result * PRIME + raftTerm.hashCode()
-        result = result * PRIME + raftAppliedIndex.hashCode()
         result = result * PRIME + errors.hashCode()
         result = result * PRIME + isLearner.hashCode()
-        result = result * PRIME + storageVersion.hashCode()
         return result
     }
 
@@ -118,12 +102,9 @@ public class ServerStatus internal constructor(
      * @return the value as text.
      * @since 1.0.0
      */
-    override fun toString(): String =
-        "ServerStatus(header=$header, version=${SafeText.text(version)}, dbSize=$dbSize, " +
-            "dbSizeInUse=$dbSizeInUse, dbSizeQuota=$dbSizeQuota, leader=$leader, raftIndex=$raftIndex, " +
-            "raftTerm=$raftTerm, raftAppliedIndex=$raftAppliedIndex, " +
-            "errors=${errors.map { item -> SafeText.text(item) }}, isLearner=$isLearner, " +
-            "storageVersion=${SafeText.text(storageVersion)})"
+    override fun toString(): String = "ServerStatus(header=$header, version=${SafeText.text(version)}, " +
+        "storageVersion=${SafeText.text(storageVersion)}, database=$database, raft=$raft, leader=$leader, " +
+        "errors=${errors.map { item -> SafeText.text(item) }}, isLearner=$isLearner)"
 
     private companion object {
         const val PRIME: Int = 31

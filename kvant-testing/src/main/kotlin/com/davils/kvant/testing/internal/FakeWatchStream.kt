@@ -46,9 +46,9 @@ internal class FakeWatchStream(
     private var isOpen: Boolean = true
 
     fun received(request: Message) {
-        request.message(WatchRequestMessage.CREATE_REQUEST)?.let(::created)
-        request.message(WatchRequestMessage.CANCEL_REQUEST)?.let(::cancelled)
-        request.message(WatchRequestMessage.PROGRESS_REQUEST)?.let { sent(response(PROGRESS_ID, emptyList())) }
+        request.child(WatchRequestMessage.CREATE_REQUEST)?.let(::created)
+        request.child(WatchRequestMessage.CANCEL_REQUEST)?.let(::cancelled)
+        request.child(WatchRequestMessage.PROGRESS_REQUEST)?.let { sent(response(PROGRESS_ID, emptyList())) }
     }
 
     fun published(events: List<FakeEvent>) {

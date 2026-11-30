@@ -20,6 +20,8 @@ import com.davils.kontinuity.bulkhead.BulkheadConfig
 import com.davils.kontinuity.circuitbreaker.CircuitBreakerConfig
 import com.davils.kontinuity.retry.RetryConfig
 
+private const val NONE: String = "none"
+
 /**
  * How a client copes with failing members, through Kontinuity.
  *
@@ -45,5 +47,6 @@ public class Resilience internal constructor(
      * @return the resilience as text.
      * @since 1.0.0
      */
-    override fun toString(): String = "Resilience(retry=$retry, circuitBreaker=$circuitBreaker, bulkhead=$bulkhead)"
+    override fun toString(): String =
+        "Resilience(retry=$retry, circuitBreaker=${circuitBreaker ?: NONE}, bulkhead=${bulkhead ?: NONE})"
 }

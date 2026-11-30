@@ -23,6 +23,7 @@ import com.davils.kvant.core.protocol.fixture.DoubledSchema
 import com.davils.kvant.core.protocol.fixture.OtherMessage
 import com.davils.kvant.core.protocol.fixture.SampleMessage
 import com.davils.kvant.core.protocol.fixture.TargetedSchema
+import com.davils.kvant.core.protocol.schema.KvService
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -44,7 +45,7 @@ class MessageTest : FunSpec({
             empty.bool(SampleMessage.FLAG) shouldBe false
             empty.bytes(SampleMessage.DATA).size shouldBe 0
             empty.string(SampleMessage.TEXT) shouldBe ""
-            empty.message(SampleMessage.CHILD) shouldBe null
+            empty.child(SampleMessage.CHILD) shouldBe null
             empty.longs(SampleMessage.NUMBERS) shouldBe emptyList()
             empty.byteStrings(SampleMessage.CHUNKS) shouldBe emptyList()
             empty.strings(SampleMessage.WORDS) shouldBe emptyList()
@@ -77,7 +78,7 @@ class MessageTest : FunSpec({
             full.bool(SampleMessage.FLAG) shouldBe true
             full.bytes(SampleMessage.DATA) shouldBe chunk
             full.string(SampleMessage.TEXT) shouldBe "text"
-            full.message(SampleMessage.CHILD) shouldBe message(SampleMessage)
+            full.child(SampleMessage.CHILD) shouldBe message(SampleMessage)
             full.longs(SampleMessage.NUMBERS) shouldBe listOf(VALUE)
             full.byteStrings(SampleMessage.CHUNKS) shouldBe listOf(chunk)
             full.strings(SampleMessage.WORDS) shouldBe listOf("word")
@@ -216,7 +217,7 @@ class MessageTest : FunSpec({
     }
 
     test("an rpc is named after its service and method") {
-        val rpc = com.davils.kvant.core.protocol.schema.KvService.RANGE
+        val rpc = KvService.RANGE
         rpc.fullName shouldBe "etcdserverpb.KV/Range"
         rpc.toString() shouldBe rpc.fullName
         rpc.kind shouldBe RpcKind.UNARY

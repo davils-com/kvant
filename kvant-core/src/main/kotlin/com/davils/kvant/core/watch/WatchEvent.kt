@@ -64,7 +64,7 @@ public class WatchEvent internal constructor(
      * @return the value as text.
      * @since 1.0.0
      */
-    override fun toString(): String = "WatchEvent(type=$type, kv=$kv, previous=$previous)"
+    override fun toString(): String = "WatchEvent(type=$type, kv=$kv, previous=${previous ?: "none"})"
 
     private companion object {
         const val PRIME: Int = 31

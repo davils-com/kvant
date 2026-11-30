@@ -48,7 +48,7 @@ public class MemberSync internal constructor(builder: MemberSyncBuilder) : Valid
      * @since 1.0.0
      */
     override fun ValidationScope.validate() {
-        checkDuration(::interval, interval, MIN_INTERVAL)
+        checkDuration(property = ::interval, value = interval, minimum = MIN_INTERVAL)
     }
 
     /**

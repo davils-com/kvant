@@ -19,6 +19,7 @@ package com.davils.kvant.core.config
 import com.davils.kore.core.validation.Validatable
 import com.davils.kore.core.validation.ValidationScope
 import com.davils.kore.core.version.SemanticVersion
+import com.davils.kvant.core.ClientViolationCodes
 
 /**
  * Which versions of etcd a client works with.
@@ -48,7 +49,7 @@ public class VersionPolicy internal constructor(
         fail(
             ::minimum,
             "must be at least $SUPPORTED_MINIMUM",
-            com.davils.kvant.core.ClientViolationCodes.VERSION_TOO_OLD,
+            ClientViolationCodes.VERSION_TOO_OLD,
         )
     }
 

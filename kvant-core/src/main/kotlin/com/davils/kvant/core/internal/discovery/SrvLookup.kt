@@ -16,7 +16,7 @@
 
 package com.davils.kvant.core.internal.discovery
 
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.util.Hashtable
 import javax.naming.Context
@@ -31,7 +31,11 @@ internal fun interface SrvLookup {
     suspend fun answers(name: String): List<String>?
 
     companion object {
-        val JNDI: SrvLookup = SrvLookup { name -> withContext(Dispatchers.IO) { resolved(name) } }
+        fun jndi(dispatcher: CoroutineDispatcher): SrvLookup = SrvLookup { name ->
+            withContext(
+                dispatcher,
+            ) { resolved(name) }
+        }
 
         private fun resolved(name: String): List<String>? {
             val environment = Hashtable<String, String>()

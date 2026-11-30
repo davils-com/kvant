@@ -324,7 +324,7 @@ internal class FakeAdmin(private val state: FakeState, private val member: FakeM
     }
 
     private fun permissionGranted(request: Message, caller: Caller): Message = authChanged(caller) {
-        val permission = request.message(AuthRoleGrantPermissionRequestMessage.PERM) ?: throw FakeFailure.of(ServerError.PERMISSION_NOT_GIVEN)
+        val permission = request.child(AuthRoleGrantPermissionRequestMessage.PERM) ?: throw FakeFailure.of(ServerError.PERMISSION_NOT_GIVEN)
         state.auth.grantPermission(request.string(AuthRoleGrantPermissionRequestMessage.NAME), permission)
     }
 

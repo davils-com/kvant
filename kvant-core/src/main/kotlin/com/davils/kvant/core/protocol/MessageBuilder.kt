@@ -183,7 +183,7 @@ public class MessageBuilder internal constructor(private val schema: Schema) {
         checkField(field, isRepeated = true, accepts = accepts)
         if (items.isEmpty()) return
         @Suppress("UNCHECKED_CAST")
-        val existing = values[field.number] as List<Any>? ?: emptyList()
+        val existing = (values[field.number] as? List<Any>).orEmpty()
         values[field.number] = existing + items
     }
 
@@ -198,13 +198,13 @@ public class MessageBuilder internal constructor(private val schema: Schema) {
     }
 
     private fun checkedNumber(field: Field, value: Long): Long {
-        val fits = when (field.kind) {
+        val isFitting = when (field.kind) {
             FieldKind.INT32, FieldKind.ENUM -> value in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()
             FieldKind.UINT32 -> value in 0L..UINT32_MAXIMUM
             FieldKind.INT64, FieldKind.UINT64, FieldKind.BOOL, FieldKind.BYTES -> true
             FieldKind.STRING, FieldKind.MESSAGE -> true
         }
-        require(fits) { "The value is out of the range of the field" }
+        require(isFitting) { "The value is out of the range of the field" }
         return value
     }
 }

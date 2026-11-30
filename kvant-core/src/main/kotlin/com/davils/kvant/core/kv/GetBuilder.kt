@@ -158,7 +158,12 @@ public class GetBuilder internal constructor() {
 
     internal fun build(key: ByteString): RangeSpec {
         checkKey(key, end)
-        val bounds = RevisionBounds(minModRevision, maxModRevision, minCreateRevision, maxCreateRevision)
+        val bounds = RevisionBounds(
+            minModRevision = minModRevision,
+            maxModRevision = maxModRevision,
+            minCreateRevision = minCreateRevision,
+            maxCreateRevision = maxCreateRevision,
+        )
         refuse(limit >= 0L && revision >= 0L && bounds.all.all { bound -> bound >= 0L })
         return RangeSpec(
             key = key,

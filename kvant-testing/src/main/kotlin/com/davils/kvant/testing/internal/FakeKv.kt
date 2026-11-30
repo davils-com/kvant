@@ -129,10 +129,10 @@ internal class FakeKv(private val state: FakeState) {
     }
 
     private fun operated(operation: Message, caller: Caller, at: Long, events: MutableList<FakeEvent>): Message {
-        val range = operation.message(RequestOpMessage.REQUEST_RANGE)
-        val put = operation.message(RequestOpMessage.REQUEST_PUT)
-        val delete = operation.message(RequestOpMessage.REQUEST_DELETE_RANGE)
-        val txn = operation.message(RequestOpMessage.REQUEST_TXN)
+        val range = operation.child(RequestOpMessage.REQUEST_RANGE)
+        val put = operation.child(RequestOpMessage.REQUEST_PUT)
+        val delete = operation.child(RequestOpMessage.REQUEST_DELETE_RANGE)
+        val txn = operation.child(RequestOpMessage.REQUEST_TXN)
         return message(ResponseOpMessage) {
             range?.let { inner -> set(ResponseOpMessage.RESPONSE_RANGE, range(inner, caller, at)) }
             put?.let { inner ->

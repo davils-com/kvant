@@ -66,8 +66,8 @@ internal class ProtoReader(
             index += 1
         } while (next and CONTINUATION != 0)
         val isPadded = index > 1 && next == 0
-        val overflows = index == MAXIMUM_VARINT_BYTES && next > LAST_VARINT_BYTE_MAXIMUM
-        if (isPadded || overflows) throw MalformedMessageException("a varint is not canonical")
+        val isOverflowing = index == MAXIMUM_VARINT_BYTES && next > LAST_VARINT_BYTE_MAXIMUM
+        if (isPadded || isOverflowing) throw MalformedMessageException("a varint is not canonical")
         return result
     }
 
@@ -82,7 +82,7 @@ internal class ProtoReader(
     }
 
     fun remaining(): ByteArray {
-        val copy = bytes.copyOfRange(position, limit)
+        val copy = bytes.copyOfRange(fromIndex = position, toIndex = limit)
         position = limit
         return copy
     }

@@ -25,26 +25,26 @@ private val EMPTY: ByteString = ByteString()
 internal class KeySpace(val prefix: ByteString) {
     val isRoot: Boolean get() = prefix.size == 0
 
-    fun key(key: ByteString): ByteString = concat(prefix, key)
+    fun key(key: ByteString): ByteString = concat(first = prefix, second = key)
 
     fun rangeEnd(key: ByteString, end: RangeEnd): ByteString = when (end) {
         RangeEnd.Single -> EMPTY
-        RangeEnd.Prefix -> prefixEnd(concat(prefix, key))
+        RangeEnd.Prefix -> prefixEnd(concat(first = prefix, second = key))
         RangeEnd.FromKey -> prefixEnd(prefix)
         is RangeEnd.Explicit -> explicitEnd(end.end)
     }
 
     fun strip(key: ByteString): ByteString? {
         if (isRoot) return key
-        val isInside = key.size >= prefix.size && key.substring(0, prefix.size) == prefix
+        val isInside = key.size >= prefix.size && key.substring(startIndex = 0, endIndex = prefix.size) == prefix
         return key.takeIf { isInside }?.substring(prefix.size)
     }
 
-    fun nested(inner: ByteString): KeySpace = KeySpace(concat(prefix, inner))
+    fun nested(inner: ByteString): KeySpace = KeySpace(concat(first = prefix, second = inner))
 
     private fun explicitEnd(end: ByteString): ByteString {
         if (end == ZERO) return prefixEnd(prefix)
-        return concat(prefix, end)
+        return concat(first = prefix, second = end)
     }
 
     companion object {

@@ -26,6 +26,8 @@ import com.davils.kore.core.validation.violation.ViolationCode
 import com.davils.kvant.core.ClientViolationCodes
 import com.davils.kvant.core.Limits
 
+private const val NONE: String = "none"
+
 /**
  * Where a client finds the members of etcd: a fixed list of [endpoints], a [dnsSrv] lookup or both, optionally kept
  * in step with the cluster by [memberSync].
@@ -96,5 +98,6 @@ public class Discovery internal constructor(builder: DiscoveryBuilder) : Validat
      * @return the discovery as text.
      * @since 1.0.0
      */
-    override fun toString(): String = "Discovery(endpoints=$endpoints, dnsSrv=$dnsSrv, memberSync=$memberSync)"
+    override fun toString(): String =
+        "Discovery(endpoints=$endpoints, dnsSrv=${dnsSrv ?: NONE}, memberSync=${memberSync ?: NONE})"
 }

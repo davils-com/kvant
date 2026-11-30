@@ -24,9 +24,11 @@ import com.davils.kvant.core.internal.mapping.headerOf
 import com.davils.kvant.core.internal.mapping.malformed
 import com.davils.kvant.core.maintenance.Alarm
 import com.davils.kvant.core.maintenance.AlarmType
+import com.davils.kvant.core.maintenance.DatabaseUsage
 import com.davils.kvant.core.maintenance.DowngradeAction
 import com.davils.kvant.core.maintenance.HashKvResult
 import com.davils.kvant.core.maintenance.Maintenance
+import com.davils.kvant.core.maintenance.RaftProgress
 import com.davils.kvant.core.maintenance.ServerStatus
 import com.davils.kvant.core.protocol.Message
 import com.davils.kvant.core.protocol.message
@@ -54,7 +56,12 @@ private const val ALARM_DEACTIVATE: Long = 2L
 internal class MaintenanceClient(private val invoker: Invoker, private val maxSnapshotBytes: Long) : Maintenance {
     override suspend fun status(endpoint: Endpoint?): ServerStatus {
         val response = invoker.unary(
-            UnaryCall(MaintenanceService.STATUS, message(StatusRequestMessage), false, endpoint),
+            UnaryCall(
+                rpc = MaintenanceService.STATUS,
+                request = message(StatusRequestMessage),
+                isWrite = false,
+                endpoint = endpoint,
+            ),
         )
         return statusOf(response)
     }
@@ -74,16 +81,18 @@ internal class MaintenanceClient(private val invoker: Invoker, private val maxSn
 
     override suspend fun defragment(endpoint: Endpoint) {
         val request = message(DefragmentRequestMessage)
-        invoker.unary(UnaryCall(MaintenanceService.DEFRAGMENT, request, isWrite = true, endpoint = endpoint))
+        invoker.unary(
+            UnaryCall(rpc = MaintenanceService.DEFRAGMENT, request = request, isWrite = true, endpoint = endpoint),
+        )
     }
 
     override suspend fun hashKv(endpoint: Endpoint, revision: Long): HashKvResult {
         val request = message(HashKVRequestMessage) { set(HashKVRequestMessage.REVISION, revision) }
         val response = invoker.unary(
-            UnaryCall(MaintenanceService.HASH_KV, request, isWrite = false, endpoint = endpoint),
+            UnaryCall(rpc = MaintenanceService.HASH_KV, request = request, isWrite = false, endpoint = endpoint),
         )
         return HashKvResult(
-            header = headerOf(response.message(HashKVResponseMessage.HEADER)),
+            header = headerOf(response.child(HashKVResponseMessage.HEADER)),
             hash = response.long(HashKVResponseMessage.HASH),
             compactRevision = response.long(HashKVResponseMessage.COMPACT_REVISION),
             hashRevision = response.long(HashKVResponseMessage.HASH_REVISION),
@@ -126,18 +135,22 @@ internal class MaintenanceClient(private val invoker: Invoker, private val maxSn
 
     internal companion object {
         fun statusOf(response: Message): ServerStatus = ServerStatus(
-            header = headerOf(response.message(StatusResponseMessage.HEADER)),
+            header = headerOf(response.child(StatusResponseMessage.HEADER)),
             version = response.string(StatusResponseMessage.VERSION),
-            dbSize = response.long(StatusResponseMessage.DB_SIZE),
-            dbSizeInUse = response.long(StatusResponseMessage.DB_SIZE_IN_USE),
-            dbSizeQuota = response.long(StatusResponseMessage.DB_SIZE_QUOTA),
+            storageVersion = response.string(StatusResponseMessage.STORAGE_VERSION),
+            database = DatabaseUsage(
+                size = response.long(StatusResponseMessage.DB_SIZE),
+                inUse = response.long(StatusResponseMessage.DB_SIZE_IN_USE),
+                quota = response.long(StatusResponseMessage.DB_SIZE_QUOTA),
+            ),
+            raft = RaftProgress(
+                index = response.long(StatusResponseMessage.RAFT_INDEX),
+                term = response.long(StatusResponseMessage.RAFT_TERM),
+                appliedIndex = response.long(StatusResponseMessage.RAFT_APPLIED_INDEX),
+            ),
             leader = response.long(StatusResponseMessage.LEADER),
-            raftIndex = response.long(StatusResponseMessage.RAFT_INDEX),
-            raftTerm = response.long(StatusResponseMessage.RAFT_TERM),
-            raftAppliedIndex = response.long(StatusResponseMessage.RAFT_APPLIED_INDEX),
             errorsValues = response.strings(StatusResponseMessage.ERRORS),
             isLearner = response.bool(StatusResponseMessage.IS_LEARNER),
-            storageVersion = response.string(StatusResponseMessage.STORAGE_VERSION),
         )
     }
 }

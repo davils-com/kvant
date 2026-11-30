@@ -42,8 +42,8 @@ internal class Reporter(val client: String, telemetry: Telemetry) {
     val tracer: Tracer = telemetry.tracer
 
     fun called(method: String, outcome: String, duration: Duration) {
-        calls?.with(client, method, outcome)?.increment()
-        durations?.with(client, method)?.record(duration)
+        calls?.run { with(client, method, outcome).increment() }
+        durations?.run { with(client, method).record(duration) }
     }
 
     fun publish(event: () -> ClientEvent) {

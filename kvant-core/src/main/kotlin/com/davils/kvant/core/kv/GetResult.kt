@@ -27,14 +27,14 @@ import com.davils.kore.core.collection.immutableList
  * A result is immutable and safe to share between threads.
  *
  * @property header the header of the answer.
- * @property more whether more keys matched than the limit allowed.
+ * @property hasMore whether more keys matched than the limit allowed.
  * @property count how many keys matched in total.
  * @since 1.0.0
  */
 public class GetResult internal constructor(
     public val header: ResponseHeader,
     kvsValues: List<KeyValue>,
-    public val more: Boolean,
+    public val hasMore: Boolean,
     public val count: Long,
 ) {
     /**
@@ -54,7 +54,7 @@ public class GetResult internal constructor(
     override fun equals(other: Any?): Boolean = other is GetResult &&
         other.header == header &&
         other.kvs == kvs &&
-        other.more == more &&
+        other.hasMore == hasMore &&
         other.count == count
 
     /**
@@ -66,7 +66,7 @@ public class GetResult internal constructor(
     override fun hashCode(): Int {
         var result = header.hashCode()
         result = result * PRIME + kvs.hashCode()
-        result = result * PRIME + more.hashCode()
+        result = result * PRIME + hasMore.hashCode()
         result = result * PRIME + count.hashCode()
         return result
     }
@@ -77,7 +77,8 @@ public class GetResult internal constructor(
      * @return the value as text.
      * @since 1.0.0
      */
-    override fun toString(): String = "GetResult(header=$header, kvs=<${kvs.size} items>, more=$more, count=$count)"
+    override fun toString(): String =
+        "GetResult(header=$header, kvs=<${kvs.size} items>, hasMore=$hasMore, count=$count)"
 
     private companion object {
         const val PRIME: Int = 31

@@ -34,7 +34,7 @@ internal class SnapshotDigest(private val maxBytes: Long) {
         val joined = tail + chunk
         val hashed = (joined.size - DIGEST_BYTES).coerceAtLeast(0)
         digest.update(joined, 0, hashed)
-        tail = joined.copyOfRange(hashed, joined.size)
+        tail = joined.copyOfRange(fromIndex = hashed, toIndex = joined.size)
     }
 
     fun verify() {

@@ -91,7 +91,7 @@ internal fun WatchSpec.toMessage(space: KeySpace, watchId: Long, startAt: Long):
         addLongs(WatchCreateRequestMessage.FILTERS, filters())
     }
 
-internal fun TxnSpec.operationCount(): Int = maxOf(conditions.size, success.size, failure.size)
+internal fun TxnSpec.operationCount(): Int = maxOf(a = conditions.size, b = success.size, c = failure.size)
 
 internal fun TxnSpec.nested(): List<TxnSpec> =
     (success + failure).filterIsInstance<OperationSpec.Txn>().map(OperationSpec.Txn::spec)

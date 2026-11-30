@@ -80,7 +80,7 @@ internal class KvClient(
             }
             result.kvs.forEach { kv -> emit(kv) }
             val last = result.kvs.lastOrNull()
-            if (!result.more || last == null) break
+            if (!result.hasMore || last == null) break
             page = Page(start = successorOf(last.key), revision = result.header.revision)
         }
     }
@@ -117,7 +117,7 @@ internal class KvClient(
             set(CompactionRequestMessage.PHYSICAL, isPhysical)
         }
         val response = invoker.unary(UnaryCall(KvService.COMPACT, request, isWrite = true))
-        return headerOf(response.message(CompactionResponseMessage.HEADER))
+        return headerOf(response.child(CompactionResponseMessage.HEADER))
     }
 
     private fun checkSize(spec: TxnSpec) {
@@ -129,6 +129,6 @@ internal class KvClient(
     private class Page(val start: ByteString, val revision: Long)
 
     private companion object {
-        fun successorOf(key: ByteString): ByteString = KeySpace.concat(key, ByteString(byteArrayOf(0)))
+        fun successorOf(key: ByteString): ByteString = KeySpace.concat(first = key, second = ByteString(byteArrayOf(0)))
     }
 }

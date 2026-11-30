@@ -25,7 +25,7 @@ internal class KeptLease(val id: Long) {
     var renewAt: TimeMark? = null
     var expiresAt: TimeMark? = null
 
-    val isDue: Boolean get() = renewAt?.hasPassedNow() ?: true
+    val isDue: Boolean get() = renewAt?.hasPassedNow() != false
 
-    val isExpired: Boolean get() = expiresAt?.hasPassedNow() ?: false
+    val isExpired: Boolean get() = expiresAt?.hasPassedNow() == true
 }

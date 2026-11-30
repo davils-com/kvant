@@ -49,11 +49,11 @@ internal fun isHostName(text: String): Boolean {
 private fun authorityOf(scheme: EndpointScheme, authority: String): Endpoint? {
     val isBracketed = authority.startsWith("[")
     val hostEnd = hostEnd(authority, isBracketed)
-    if (hostEnd < 0) return null
     val bracket = isBracketed.compareTo(false)
-    val host = hostOf(authority.substring(startIndex = bracket, endIndex = hostEnd), isBracketed)
-    val port = portOf(authority.substring(hostEnd + bracket))
-    return host?.let { name -> port?.let { number -> Endpoint(scheme = scheme, host = name, port = number) } }
+    val host = hostOf(authority.substring(startIndex = bracket, endIndex = hostEnd.coerceAtLeast(bracket)), isBracketed)
+    val port = portOf(authority.substring((hostEnd + bracket).coerceAtLeast(0)))
+    if (hostEnd < 0 || host == null || port == null) return null
+    return Endpoint(scheme = scheme, host = host, port = port)
 }
 
 private fun hostEnd(authority: String, isBracketed: Boolean): Int {

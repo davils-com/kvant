@@ -52,7 +52,7 @@ internal class ClusterClient(private val invoker: Invoker) : Cluster {
             set(MemberAddRequestMessage.IS_LEARNER, isLearner)
         }
         val response = invoker.unary(UnaryCall(ClusterService.MEMBER_ADD, request, isWrite = true))
-        val added = response.message(MemberAddResponseMessage.MEMBER) ?: malformed()
+        val added = response.child(MemberAddResponseMessage.MEMBER) ?: malformed()
         return MemberAddResult(
             member = memberOf(added),
             membersValues = membersOf(response, MemberAddResponseMessage.MEMBERS),

@@ -36,7 +36,7 @@ private const val USER_AGENT: String = "kvant"
 
 internal class NettyTransport(
     private val configuration: ClientConfiguration,
-    private val tls: TlsContext?,
+    tls: TlsContext?,
     private val offload: Executor,
 ) : ChannelSource {
     private val threads = configuration.threadFactory ?: DefaultThreadFactory("kvant-${configuration.name}-io", true)
@@ -46,33 +46,28 @@ internal class NettyTransport(
     override fun open(endpoint: Endpoint): ManagedChannel {
         val timeouts = configuration.timeouts
         val address = InetSocketAddress.createUnresolved(endpoint.host, endpoint.port.value)
-        val builder = NettyChannelBuilder.forAddress(address)
-        builder.eventLoopGroup(group)
-        builder.channelType(NioSocketChannel::class.java)
-        builder.overrideAuthority(endpoint.authority)
-        builder.keepAliveTime(timeouts.keepAliveTime.inWholeMilliseconds, TimeUnit.MILLISECONDS)
-        builder.keepAliveTimeout(timeouts.keepAliveTimeout.inWholeMilliseconds, TimeUnit.MILLISECONDS)
-        builder.keepAliveWithoutCalls(false)
-        builder.maxInboundMessageSize(configuration.limits.maxResponseBytes)
-        builder.maxInboundMetadataSize(MAX_METADATA_BYTES)
-        builder.disableRetry()
-        builder.directExecutor()
-        builder.offloadExecutor(offload)
-        builder.userAgent(USER_AGENT)
-        secured(builder)
-        return builder.build()
+        var builder = NettyChannelBuilder.forAddress(address)
+        builder = builder.eventLoopGroup(group)
+        builder = builder.channelType(NioSocketChannel::class.java)
+        builder = builder.overrideAuthority(endpoint.authority)
+        builder = builder.keepAliveTime(timeouts.keepAliveTime.inWholeMilliseconds, TimeUnit.MILLISECONDS)
+        builder = builder.keepAliveTimeout(timeouts.keepAliveTimeout.inWholeMilliseconds, TimeUnit.MILLISECONDS)
+        builder = builder.keepAliveWithoutCalls(false)
+        builder = builder.maxInboundMessageSize(configuration.limits.maxResponseBytes)
+        builder = builder.maxInboundMetadataSize(MAX_METADATA_BYTES)
+        builder = builder.disableRetry()
+        builder = builder.directExecutor()
+        builder = builder.offloadExecutor(offload)
+        builder = builder.userAgent(USER_AGENT)
+        return secured(builder).build()
     }
 
     override fun close(grace: Duration) {
         group.shutdownGracefully(0L, grace.inWholeMilliseconds, TimeUnit.MILLISECONDS)
     }
 
-    private fun secured(builder: NettyChannelBuilder) {
-        val context = sslContext
-        if (context == null) {
-            builder.usePlaintext()
-            return
-        }
-        builder.sslContext(context)
+    private fun secured(builder: NettyChannelBuilder): NettyChannelBuilder {
+        val context = sslContext ?: return builder.usePlaintext()
+        return builder.sslContext(context)
     }
 }

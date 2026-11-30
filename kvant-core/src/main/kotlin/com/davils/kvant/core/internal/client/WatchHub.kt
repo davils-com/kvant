@@ -66,5 +66,10 @@ internal class WatchHub(
         return stream
     }
 
-    private fun created(): WatchStream = WatchStream(invoker, scope, limits, reporter)
+    private fun created(): WatchStream = WatchStream(
+        invoker = invoker,
+        scope = scope,
+        limits = limits,
+        reporter = reporter,
+    )
 }

@@ -28,7 +28,7 @@ import com.davils.kore.core.annotation.DavilsInternal
  * @since 1.0.0
  */
 @DavilsInternal
-public abstract class Schema protected constructor(public val name: String) {
+public open class Schema protected constructor(public val name: String) {
     private val declared: MutableList<Field> = mutableListOf()
     private val byNumber: Map<Int, Field> by lazy { declared.associateBy(Field::number) }
 

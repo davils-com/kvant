@@ -37,6 +37,7 @@ import kotlinx.io.bytestring.ByteString
 import java.util.concurrent.ThreadFactory
 
 private const val H2: String = "h2"
+private const val NONE: String = "none"
 
 /**
  * The configuration of an [com.davils.kvant.core.EtcdClient], built by [com.davils.kvant.core.etcdClient].
@@ -184,12 +185,15 @@ public class ClientConfiguration internal constructor(builder: ClientConfigurati
      * @return the configuration as text.
      * @since 1.0.0
      */
-    override fun toString(): String = "ClientConfiguration(name=${SafeText.text(
-        name,
-    )}, discovery=$declaredDiscovery, " +
-        "selection=$selection, tls=$tls, authentication=$authentication, namespace=<${namespace.size} bytes>, " +
-        "isLeaderRequired=$isLeaderRequired, timeouts=$timeouts, limits=$limits, resilience=$resilience, " +
-        "telemetry=$telemetry, version=$version, ioThreads=$ioThreads)"
+    override fun toString(): String {
+        val shownName = SafeText.text(name)
+        val shownDiscovery = declaredDiscovery ?: NONE
+        val shownTls = tls ?: NONE
+        return "ClientConfiguration(name=$shownName, discovery=$shownDiscovery, selection=$selection, " +
+            "tls=$shownTls, authentication=$authentication, namespace=<${namespace.size} bytes>, " +
+            "isLeaderRequired=$isLeaderRequired, timeouts=$timeouts, limits=$limits, resilience=$resilience, " +
+            "telemetry=$telemetry, version=$version, ioThreads=$ioThreads)"
+    }
 
     private fun ValidationScope.checkTransport(found: Discovery) {
         val isPlaintext = found.endpoints.any { endpoint -> !endpoint.isSecure } || found.dnsSrv?.isSecure == false
@@ -201,11 +205,11 @@ public class ClientConfiguration internal constructor(builder: ClientConfigurati
     }
 
     private fun ValidationScope.checkTls() {
-        val configured = tls?.context?.configuration
-        val offersH2 = configured?.applicationProtocols?.contains(H2) ?: true
-        if (!offersH2) fail(::tls, "must offer the application protocol h2", ClientViolationCodes.INVALID_TLS)
-        val needsIdentity = authentication == Authentication.Certificate
-        val hasIdentity = configured?.identities?.isNotEmpty() == true
-        if (needsIdentity && !hasIdentity) fail(::tls, "needs a client identity", ClientViolationCodes.INVALID_TLS)
+        val configured = tls?.run { context.configuration }
+        val isH2Offered = configured?.run { H2 in applicationProtocols } != false
+        if (!isH2Offered) fail(::tls, "must offer the application protocol h2", ClientViolationCodes.INVALID_TLS)
+        val isIdentityNeeded = authentication == Authentication.Certificate
+        val hasIdentity = configured?.run { identities.isNotEmpty() } == true
+        if (isIdentityNeeded && !hasIdentity) fail(::tls, "needs a client identity", ClientViolationCodes.INVALID_TLS)
     }
 }

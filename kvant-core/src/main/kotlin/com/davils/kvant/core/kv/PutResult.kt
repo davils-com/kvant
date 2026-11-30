@@ -58,7 +58,7 @@ public class PutResult internal constructor(
      * @return the value as text.
      * @since 1.0.0
      */
-    override fun toString(): String = "PutResult(header=$header, previous=$previous)"
+    override fun toString(): String = "PutResult(header=$header, previous=${previous ?: "none"})"
 
     private companion object {
         const val PRIME: Int = 31

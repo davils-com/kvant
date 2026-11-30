@@ -27,6 +27,8 @@ import com.davils.kvant.core.endpoint.internal.isHostName
 import com.davils.kvant.core.internal.checkDuration
 import kotlin.time.Duration
 
+private const val NONE: String = "none"
+
 /**
  * Finds the members of etcd through the DNS SRV records of a domain, as etcd documents it: `_etcd-client-ssl._tcp`
  * for TLS and `_etcd-client._tcp` for plaintext, each with the suffix `-<serviceName>` when a service name is set.
@@ -87,7 +89,7 @@ public class DnsSrv internal constructor(builder: DnsSrvBuilder) : Validatable {
      */
     override fun ValidationScope.validate() {
         if (!isHostName(domain)) fail(::domain, "must be a valid host name", ClientViolationCodes.INVALID_ENDPOINT)
-        val isServiceValid = serviceName?.let(::isHostName) ?: true
+        val isServiceValid = serviceName?.let(::isHostName) != false
         if (!isServiceValid) fail(::serviceName, "must be a valid label", ClientViolationCodes.INVALID_ENDPOINT)
         refreshInterval?.let { interval -> checkDuration(::refreshInterval, interval) }
     }
@@ -98,7 +100,9 @@ public class DnsSrv internal constructor(builder: DnsSrvBuilder) : Validatable {
      * @return the lookup as text.
      * @since 1.0.0
      */
-    override fun toString(): String = "DnsSrv(record=${SafeText.text(recordName)}, refreshInterval=$refreshInterval)"
+    override fun toString(): String = "DnsSrv(record=${SafeText.text(
+        recordName,
+    )}, refreshInterval=${refreshInterval ?: NONE})"
 
     private companion object {
         fun recordPrefix(isSecure: Boolean): String {

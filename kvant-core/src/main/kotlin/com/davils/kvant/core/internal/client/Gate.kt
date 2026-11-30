@@ -53,7 +53,13 @@ internal class Gate(
     suspend fun verdictOf(node: Node, pool: EndpointPool): GateVerdict? {
         val options = CallOptions.DEFAULT.withDeadlineAfter(timeout.inWholeMilliseconds, TimeUnit.MILLISECONDS)
         val response = try {
-            unaryCall(node.channel, descriptors.of(MaintenanceService.STATUS), request, options, Metadata())
+            unaryCall(
+                channel = node.channel,
+                method = descriptors.of(MaintenanceService.STATUS),
+                request = request,
+                options = options,
+                headers = Metadata(),
+            )
         } catch (expectedUnavailable: StatusException) {
             null
         }
@@ -61,7 +67,7 @@ internal class Gate(
     }
 
     private fun judged(node: Node, pool: EndpointPool, response: Message): GateVerdict {
-        val header = response.message(StatusResponseMessage.HEADER)
+        val header = response.child(StatusResponseMessage.HEADER)
         node.memberId = header?.long(ResponseHeaderMessage.MEMBER_ID) ?: 0L
         val leader = response.long(StatusResponseMessage.LEADER)
         if (leader != 0L) pool.leader = leader

@@ -69,42 +69,42 @@ internal fun KeySpace.keyValueOf(message: Message): KeyValue = KeyValue(
 )
 
 internal fun KeySpace.getResultOf(message: Message): GetResult = GetResult(
-    header = headerOf(message.message(RangeResponseMessage.HEADER)),
+    header = headerOf(message.child(RangeResponseMessage.HEADER)),
     kvsValues = message.messages(RangeResponseMessage.KVS).map(::keyValueOf),
-    more = message.bool(RangeResponseMessage.MORE),
+    hasMore = message.bool(RangeResponseMessage.MORE),
     count = message.long(RangeResponseMessage.COUNT),
 )
 
 internal fun KeySpace.putResultOf(message: Message): PutResult = PutResult(
-    header = headerOf(message.message(PutResponseMessage.HEADER)),
-    previous = message.message(PutResponseMessage.PREV_KV)?.let(::keyValueOf),
+    header = headerOf(message.child(PutResponseMessage.HEADER)),
+    previous = message.child(PutResponseMessage.PREV_KV)?.let(::keyValueOf),
 )
 
 internal fun KeySpace.deleteResultOf(message: Message): DeleteResult = DeleteResult(
-    header = headerOf(message.message(DeleteRangeResponseMessage.HEADER)),
+    header = headerOf(message.child(DeleteRangeResponseMessage.HEADER)),
     deleted = message.long(DeleteRangeResponseMessage.DELETED),
     previousValues = message.messages(DeleteRangeResponseMessage.PREV_KVS).map(::keyValueOf),
 )
 
 internal fun KeySpace.txnResultOf(message: Message): TxnResult = TxnResult(
-    header = headerOf(message.message(TxnResponseMessage.HEADER)),
+    header = headerOf(message.child(TxnResponseMessage.HEADER)),
     isSucceeded = message.bool(TxnResponseMessage.SUCCEEDED),
     resultsValues = message.messages(TxnResponseMessage.RESPONSES).map(::operationResultOf),
 )
 
 internal fun KeySpace.eventOf(message: Message): WatchEvent {
     val type = WatchEventType.of(message.long(EventMessage.TYPE)) ?: malformed()
-    val current = message.message(EventMessage.KV) ?: malformed()
+    val current = message.child(EventMessage.KV) ?: malformed()
     return WatchEvent(
         type = type,
         kv = keyValueOf(current),
-        previous = message.message(EventMessage.PREV_KV)?.let(::keyValueOf),
+        previous = message.child(EventMessage.PREV_KV)?.let(::keyValueOf),
     )
 }
 
 private fun KeySpace.operationResultOf(message: Message): OperationResult {
     val member = message.oneOf(ONE_OF) ?: malformed()
-    val inner = message.message(member) ?: malformed()
+    val inner = message.child(member) ?: malformed()
     val build = RESULTS[member] ?: malformed()
     return build(inner)
 }

@@ -46,6 +46,8 @@ private const val SMALL_LIMIT: Int = 4
 private const val DEPTH_LIMIT: Int = 2
 private const val FIELD_LIMIT: Int = 3
 
+private const val OUT_OF_RANGE: String = "out of the range"
+
 private val codec: MessageCodec = MessageCodec()
 
 private fun bytesOf(vararg values: Int): ByteArray = ByteArray(values.size) { index -> values[index].toByte() }
@@ -112,8 +114,12 @@ class MessageCodecTest : FunSpec({
 
     context("unknown fields") {
         test("of every wire type are skipped") {
-            val decoded =
-                decodeSample(0xF8, 0x01, 0x05, 0xF9, 0x01, 1, 2, 3, 4, 5, 6, 7, 8, 0xFA, 0x01, 1, 9, 0xFD, 0x01, 1, 2, 3, 4)
+            val varint = intArrayOf(0xF8, 0x01, 0x05)
+            val fixed64 = intArrayOf(0xF9, 0x01, 1, 2, 3, 4, 5, 6, 7, 8)
+            val length = intArrayOf(0xFA, 0x01, 1, 9)
+            val fixed32 = intArrayOf(0xFD, 0x01, 1, 2, 3, 4)
+            val all = varint + fixed64 + length + fixed32
+            val decoded = codec.decode(SampleMessage, ByteArray(all.size) { index -> all[index].toByte() })
             decoded shouldBe message(SampleMessage)
         }
 
@@ -126,8 +132,8 @@ class MessageCodecTest : FunSpec({
         test("never escape as anything but a malformed message") {
             checkAll(Arb.byteArray(Arb.int(0..FUZZ_LENGTH), Arb.byte())) { bytes ->
                 val outcome = contained { codec.decode(SampleMessage, bytes) }
-                val failure = outcome.exceptionOrNull() ?: return@checkAll
-                (failure is MalformedMessageException) shouldBe true
+                val failure = outcome.exceptionOrNull()
+                (failure == null || failure is MalformedMessageException) shouldBe true
             }
         }
 
@@ -174,15 +180,15 @@ class MessageCodecTest : FunSpec({
         }
 
         test("with an int32 out of range are refused") {
-            rejects(0x18, 0x80, 0x80, 0x80, 0x80, 0x10).message shouldContain "out of the range"
+            rejects(0x18, 0x80, 0x80, 0x80, 0x80, 0x10).message shouldContain OUT_OF_RANGE
         }
 
         test("with a uint32 out of range are refused") {
-            rejects(0x20, 0x80, 0x80, 0x80, 0x80, 0x10).message shouldContain "out of the range"
+            rejects(0x20, 0x80, 0x80, 0x80, 0x80, 0x10).message shouldContain OUT_OF_RANGE
         }
 
         test("with a boolean of two are refused") {
-            rejects(0x30, 0x02).message shouldContain "out of the range"
+            rejects(0x30, 0x02).message shouldContain OUT_OF_RANGE
         }
 
         test("with invalid UTF-8 are refused") {

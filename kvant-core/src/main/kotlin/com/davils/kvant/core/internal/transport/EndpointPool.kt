@@ -63,6 +63,7 @@ internal class EndpointPool(private val settings: PoolSettings) {
     suspend fun acquire(pinned: Endpoint?, timeout: Duration): Attempt? = withTimeoutOrNull(timeout) {
         var taken: Attempt? = null
         while (taken == null) {
+            gatedAll(pinned)
             val candidates = ordered(pinned)
             taken = candidates.firstNotNullOfOrNull { node -> taken(node) }
             if (taken == null) awaitChange(candidates)
@@ -75,6 +76,14 @@ internal class EndpointPool(private val settings: PoolSettings) {
         val channels = nodes.map(Node::channel)
         nodes = emptyList()
         channels
+    }
+
+    private suspend fun gatedAll(pinned: Endpoint?) {
+        val isLeaderUnknown = settings.selection == EndpointSelection.LEADER_PREFERRED && pinned == null
+        val isLeaderFound = leader != 0L && all.any { node -> node.memberId == leader }
+        if (!isLeaderUnknown || isLeaderFound) return
+        val ready = all.filter { node -> node.state(isConnecting = true) == ConnectivityState.READY }
+        ready.forEach { node -> isAdmitted(node) }
     }
 
     private fun swapped(wanted: List<Endpoint>): List<Node>? {
@@ -98,7 +107,7 @@ internal class EndpointPool(private val settings: PoolSettings) {
 
     private suspend fun isAdmitted(node: Node): Boolean {
         node.verdict?.let { verdict -> return verdict == GateVerdict.ADMITTED }
-        val verdict = node.gateLock.withLock { node.verdict ?: settings.gate(node)?.also { node.verdict = it } }
+        val verdict = node.gateLock.withLock { node.verdict ?: settings.gate(node, this)?.also { node.verdict = it } }
         return verdict == GateVerdict.ADMITTED
     }
 
@@ -133,10 +142,10 @@ internal class EndpointPool(private val settings: PoolSettings) {
             if (nodes.isEmpty()) return delay(POLL)
             withTimeoutOrNull(POLL) {
                 suspendCancellableCoroutine { continuation ->
-                    val isFired = AtomicBoolean(false)
+                    val fired = AtomicBoolean(false)
                     nodes.forEach { node ->
                         node.channel.notifyWhenStateChanged(node.state(isConnecting = false)) {
-                            if (isFired.compareAndSet(expectedValue = false, newValue = true)) continuation.resume(Unit)
+                            if (fired.compareAndSet(expectedValue = false, newValue = true)) continuation.resume(Unit)
                         }
                     }
                 }

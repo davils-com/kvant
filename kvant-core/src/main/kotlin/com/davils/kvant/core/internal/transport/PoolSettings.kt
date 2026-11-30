@@ -25,7 +25,7 @@ import io.grpc.ManagedChannel
 internal class PoolSettings(
     val opener: (Endpoint) -> ManagedChannel,
     val breaker: () -> CircuitBreaker?,
-    val gate: suspend (Node) -> GateVerdict?,
+    val gate: suspend (Node, EndpointPool) -> GateVerdict?,
     val selection: EndpointSelection,
     val entropy: Entropy,
 )

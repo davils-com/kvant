@@ -103,7 +103,12 @@ internal class LeaseClient(
                 invoker.encoded(message(LeaseKeepAliveRequestMessage) { set(LeaseKeepAliveRequestMessage.ID, id) }),
             )
             val event = opened.stream.inbox.receive()
-            if (event is StreamEvent.Closed) throw invoker.streamFailure(event.status.asException(event.trailers), null)
+            if (event is StreamEvent.Closed) {
+                throw invoker.streamFailure(
+                    failure = event.status.asException(event.trailers),
+                    attempt = null,
+                )
+            }
             val ttl = (event as StreamEvent.Received).message.long(LeaseKeepAliveResponseMessage.TTL)
             if (ttl <= 0L) throw EtcdException(EtcdFailure.Server(ServerError.LEASE_NOT_FOUND, StatusCode.NOT_FOUND))
             return ttl.seconds

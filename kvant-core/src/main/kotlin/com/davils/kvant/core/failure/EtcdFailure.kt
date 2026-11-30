@@ -223,6 +223,14 @@ public sealed interface EtcdFailure {
      */
     public data object Unreachable : EtcdFailure {
         override val description: String get() = "no member of etcd could take the call, nothing was sent"
+
+        /**
+         * Shows the [description].
+         *
+         * @return the failure as text.
+         * @since 1.0.0
+         */
+        override fun toString(): String = description
     }
 
     /**
@@ -232,6 +240,14 @@ public sealed interface EtcdFailure {
      */
     public data object DeadlineExceeded : EtcdFailure {
         override val description: String get() = "the deadline passed before the call completed"
+
+        /**
+         * Shows the [description].
+         *
+         * @return the failure as text.
+         * @since 1.0.0
+         */
+        override fun toString(): String = description
     }
 
     /**
@@ -242,6 +258,14 @@ public sealed interface EtcdFailure {
      */
     public data object Malformed : EtcdFailure {
         override val description: String get() = "etcd sent an answer the client refused to read"
+
+        /**
+         * Shows the [description].
+         *
+         * @return the failure as text.
+         * @since 1.0.0
+         */
+        override fun toString(): String = description
     }
 
     /**
@@ -251,6 +275,14 @@ public sealed interface EtcdFailure {
      */
     public data object Closed : EtcdFailure {
         override val description: String get() = "the client is closed"
+
+        /**
+         * Shows the [description].
+         *
+         * @return the failure as text.
+         * @since 1.0.0
+         */
+        override fun toString(): String = description
     }
 
     private companion object {

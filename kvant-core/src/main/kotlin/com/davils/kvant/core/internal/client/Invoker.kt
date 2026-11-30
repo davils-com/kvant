@@ -67,12 +67,25 @@ internal class Invoker(private val parts: InvokerParts) {
         val span = parts.reporter.tracer.start(call.rpc.fullName, SpanKind.Client)
         val deadline = Deadline.after(parts.callTimeout)
         try {
-            val response = guarded { retried { attempt -> attemptOnce(call, bytes, deadline, attempt) } }
-            parts.reporter.called(call.rpc.fullName, OUTCOME_OK, started.elapsedNow())
+            val response = guarded {
+                retried { attempt ->
+                    attemptOnce(
+                        call = call,
+                        bytes = bytes,
+                        deadline = deadline,
+                        number = attempt,
+                    )
+                }
+            }
+            parts.reporter.called(method = call.rpc.fullName, outcome = OUTCOME_OK, duration = started.elapsedNow())
             span.end(SpanOutcome.Ok)
             return response
         } catch (failure: EtcdException) {
-            parts.reporter.called(call.rpc.fullName, outcomeOf(failure.failure), started.elapsedNow())
+            parts.reporter.called(
+                method = call.rpc.fullName,
+                outcome = outcomeOf(failure.failure),
+                duration = started.elapsedNow(),
+            )
             span.end(SpanOutcome.Error)
             throw failure
         }
@@ -84,11 +97,11 @@ internal class Invoker(private val parts: InvokerParts) {
         val token = tokenFor(attempt)
         val options = CallOptions.DEFAULT
         val responses = serverStreamCall(
-            attempt.node.channel,
-            parts.descriptors.of(rpc),
-            bytes,
-            options,
-            headers(token),
+            channel = attempt.node.channel,
+            method = parts.descriptors.of(rpc),
+            request = bytes,
+            options = options,
+            headers = headers(token),
         )
         emitAll(responses.catch { failure -> throw streamFailure(failure, attempt) })
         attempt.succeeded()
@@ -97,7 +110,12 @@ internal class Invoker(private val parts: InvokerParts) {
     suspend fun duplex(rpc: Rpc, endpoint: Endpoint?): Opened {
         val attempt = acquired(endpoint, parts.connectTimeout)
         val token = tokenFor(attempt)
-        val stream = openDuplex(attempt.node.channel, parts.descriptors.of(rpc), CallOptions.DEFAULT, headers(token))
+        val stream = openDuplex(
+            channel = attempt.node.channel,
+            method = parts.descriptors.of(rpc),
+            options = CallOptions.DEFAULT,
+            headers = headers(token),
+        )
         attempt.succeeded()
         return Opened(attempt.node.endpoint, stream)
     }
@@ -128,18 +146,18 @@ internal class Invoker(private val parts: InvokerParts) {
         var isSettled = false
         try {
             val response = unaryCall(
-                attempt.node.channel,
-                parts.descriptors.of(call.rpc),
-                bytes,
-                options,
-                headers(token),
+                channel = attempt.node.channel,
+                method = parts.descriptors.of(call.rpc),
+                request = bytes,
+                options = options,
+                headers = headers(token),
             )
             isSettled = true
             attempt.succeeded()
             return response
         } catch (failure: StatusException) {
             isSettled = true
-            throw judged(call, failure, attempt, token, number)
+            throw judged(call = call, failure = failure, attempt = attempt, token = token, number = number)
         } finally {
             if (!isSettled) attempt.released()
         }
@@ -171,12 +189,7 @@ internal class Invoker(private val parts: InvokerParts) {
         val method = call.rpc.fullName
         if (verdict.isRetryable) {
             parts.reporter.publish {
-                ClientEvent.Retrying(
-                    parts.reporter.client,
-                    method,
-                    number,
-                    code,
-                )
+                ClientEvent.Retrying(client = parts.reporter.client, method = method, attempt = number, code = code)
             }
         }
         if (verdict.failure is EtcdFailure.OutcomeUnknown) {

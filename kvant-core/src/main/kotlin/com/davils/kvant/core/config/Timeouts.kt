@@ -77,7 +77,11 @@ public class Timeouts internal constructor(builder: TimeoutsBuilder) : Validatab
     override fun ValidationScope.validate() {
         checkDuration(::connect, connect)
         checkDuration(::call, call)
-        checkDuration(::keepAliveTime, keepAliveTime, Limits.MIN_KEEPALIVE_MILLIS.milliseconds)
+        checkDuration(
+            property = ::keepAliveTime,
+            value = keepAliveTime,
+            minimum = Limits.MIN_KEEPALIVE_MILLIS.milliseconds,
+        )
         checkDuration(::keepAliveTimeout, keepAliveTimeout)
         checkDuration(::close, close)
     }

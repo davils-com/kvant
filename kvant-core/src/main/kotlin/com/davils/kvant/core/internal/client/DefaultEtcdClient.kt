@@ -56,8 +56,8 @@ import com.davils.kvant.core.protocol.schema.AuthenticateRequestMessage
 import com.davils.kvant.core.protocol.schema.AuthenticateResponseMessage
 import com.davils.kvant.core.watch.Watcher
 import io.grpc.ManagedChannel
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
@@ -79,6 +79,7 @@ internal class DefaultEtcdClient(
     override val configuration: ClientConfiguration,
     parent: CoroutineScope,
     channels: ChannelSource,
+    private val blocking: CoroutineDispatcher,
 ) : EtcdClient {
     private val closed: AtomicBoolean = AtomicBoolean(false)
     private val members: AtomicInt = AtomicInt(0)
@@ -95,39 +96,44 @@ internal class DefaultEtcdClient(
     private val descriptors: Descriptors = Descriptors(responses)
     private val transport: ChannelSource = channels
     private val gate: Gate = Gate(
-        configuration.version,
-        descriptors,
-        requests,
-        reporter,
-        configuration.timeouts.connect,
+        policy = configuration.version,
+        descriptors = descriptors,
+        requests = requests,
+        reporter = reporter,
+        timeout = configuration.timeouts.connect,
     )
     private val pool: EndpointPool = EndpointPool(
         PoolSettings(
             opener = transport::open,
             breaker = ::breakerOf,
-            gate = { node -> gate.verdictOf(node, pool) },
+            gate = gate::verdictOf,
             selection = configuration.selection,
             entropy = SecureEntropy,
         ),
     )
     private val invoker: Invoker = Invoker(invokerParts())
     private val keeper: LeaseKeeper = LeaseKeeper(invoker, scope, reporter)
-    private val hub: WatchHub = WatchHub(invoker, scope, configuration.limits, reporter)
+    private val hub: WatchHub = WatchHub(
+        invoker = invoker,
+        scope = scope,
+        limits = configuration.limits,
+        reporter = reporter,
+    )
     private val services: Services = Services(
-        invoker,
-        hub,
-        keeper,
-        configuration.limits.maxTransactionOperations,
-        { closed.load() },
+        invoker = invoker,
+        hub = hub,
+        keeper = keeper,
+        maxTransactionOperations = configuration.limits.maxTransactionOperations,
+        isClosed = { closed.load() },
     )
     private val root: NamespaceView = NamespaceView(KeySpace(configuration.namespace), services)
     private val clusterClient: ClusterClient = ClusterClient(invoker)
     private val discoverer: Discoverer = Discoverer(
-        configuration.discovery,
-        pool,
-        clusterClient,
-        reporter,
-        SrvLookup.JNDI,
+        discovery = configuration.discovery,
+        pool = pool,
+        cluster = clusterClient,
+        reporter = reporter,
+        lookup = SrvLookup.jndi(blocking),
     )
 
     override val prefix: ByteString get() = root.prefix
@@ -156,9 +162,9 @@ internal class DefaultEtcdClient(
         withTimeoutOrNull(grace) { job.cancelAndJoin() }
         val channels = pool.close()
         channels.forEach(ManagedChannel::shutdown)
-        withContext(
-            Dispatchers.IO,
-        ) { channels.forEach { channel -> channel.awaitTermination(grace.inWholeMilliseconds, TimeUnit.MILLISECONDS) } }
+        withContext(blocking) {
+            channels.forEach { channel -> channel.awaitTermination(grace.inWholeMilliseconds, TimeUnit.MILLISECONDS) }
+        }
         channels.forEach(ManagedChannel::shutdownNow)
         transport.close(grace)
     }
@@ -177,7 +183,12 @@ internal class DefaultEtcdClient(
             set(AuthenticateRequestMessage.NAME, user)
             set(AuthenticateRequestMessage.PASSWORD, password)
         }
-        val call = UnaryCall(AuthService.AUTHENTICATE, request, isWrite = false, isAuthenticated = false)
+        val call = UnaryCall(
+            rpc = AuthService.AUTHENTICATE,
+            request = request,
+            isWrite = false,
+            isAuthenticated = false,
+        )
         val token = invoker.unary(call).string(AuthenticateResponseMessage.TOKEN)
         val isValid = token.isNotEmpty() && token.length <= Limits.MAX_TOKEN_LENGTH
         if (!isValid) throw EtcdException(EtcdFailure.Malformed)

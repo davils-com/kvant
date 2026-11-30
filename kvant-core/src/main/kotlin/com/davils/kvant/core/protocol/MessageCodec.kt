@@ -75,7 +75,7 @@ public class MessageCodec(public val limits: CodecLimits = CodecLimits.DEFAULT) 
      */
     public fun decode(schema: Schema, bytes: ByteArray): Message {
         if (bytes.size > limits.maxMessageBytes) throw MalformedMessageException("the message is too large")
-        return read(schema, ProtoReader.of(bytes), depth = 1, budget = Budget(limits.maxFields))
+        return read(schema = schema, reader = ProtoReader.of(bytes), depth = 1, budget = Budget(limits.maxFields))
     }
 
     /**
@@ -90,14 +90,30 @@ public class MessageCodec(public val limits: CodecLimits = CodecLimits.DEFAULT) 
         if (depth > limits.maxDepth) throw MalformedMessageException("messages nest too deep")
         message.schema.fields.forEach { field ->
             val value = message.valueOf(field) ?: return@forEach
-            if (field.isRepeated) return@forEach writeRepeated(field, value as List<*>, writer, depth)
-            writeSingle(field, value, writer, depth)
+            if (field.isRepeated) {
+                return@forEach writeRepeated(
+                    field = field,
+                    values = value as List<*>,
+                    writer = writer,
+                    depth = depth,
+                )
+            }
+            writeSingle(field = field, value = value, writer = writer, depth = depth)
         }
     }
 
     private fun writeRepeated(field: Field, values: List<*>, writer: ProtoWriter, depth: Int) {
         val items = values.filterNotNull()
-        if (!field.kind.isScalar) return items.forEach { item -> writeSingle(field, item, writer, depth) }
+        if (!field.kind.isScalar) {
+            return items.forEach { item ->
+                writeSingle(
+                    field = field,
+                    value = item,
+                    writer = writer,
+                    depth = depth,
+                )
+            }
+        }
         val packed = ProtoWriter()
         items.forEach { item -> packed.varint(scalarBits(item)) }
         writer.lengthDelimited(field.number, packed.toByteArray())
@@ -118,7 +134,7 @@ public class MessageCodec(public val limits: CodecLimits = CodecLimits.DEFAULT) 
             }
 
             is Long, is Boolean -> {
-                writer.tag(field.number, WireType.VARINT)
+                writer.tag(field = field.number, wireType = WireType.VARINT)
                 writer.varint(scalarBits(value))
             }
         }
@@ -168,10 +184,19 @@ public class MessageCodec(public val limits: CodecLimits = CodecLimits.DEFAULT) 
             )
         }
         return when (field.kind) {
-            FieldKind.MESSAGE -> read(field.messageSchema, reader.window(), state.depth + 1, state.budget)
+            FieldKind.MESSAGE -> read(
+                schema = field.messageSchema,
+                reader = reader.window(),
+                depth = state.depth + 1,
+                budget = state.budget,
+            )
+
             FieldKind.BYTES -> ByteString(reader.window().remaining())
+
             FieldKind.STRING -> utf8(reader.window().remaining())
+
             FieldKind.INT64, FieldKind.UINT64, FieldKind.INT32, FieldKind.UINT32 -> scalar(field.kind, reader.varint())
+
             FieldKind.ENUM, FieldKind.BOOL -> scalar(field.kind, reader.varint())
         }
     }
@@ -204,13 +229,13 @@ public class MessageCodec(public val limits: CodecLimits = CodecLimits.DEFAULT) 
 
     private companion object {
         fun scalar(kind: FieldKind, raw: Long): Any {
-            val fits = when (kind) {
+            val isFitting = when (kind) {
                 FieldKind.INT32, FieldKind.ENUM -> raw.toInt().toLong() == raw
                 FieldKind.UINT32 -> raw in 0L..UINT32_MAXIMUM
                 FieldKind.BOOL -> raw == 0L || raw == 1L
                 FieldKind.INT64, FieldKind.UINT64, FieldKind.BYTES, FieldKind.STRING, FieldKind.MESSAGE -> true
             }
-            if (!fits) throw MalformedMessageException("a number is out of the range of its field")
+            if (!isFitting) throw MalformedMessageException("a number is out of the range of its field")
             if (kind == FieldKind.BOOL) return raw == 1L
             return raw
         }

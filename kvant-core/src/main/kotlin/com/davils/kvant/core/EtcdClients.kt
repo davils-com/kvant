@@ -29,6 +29,7 @@ import com.davils.kvant.core.internal.client.ChannelSource
 import com.davils.kvant.core.internal.client.DefaultEtcdClient
 import com.davils.kvant.core.internal.transport.NettyTransport
 import com.davils.kvant.core.internal.transport.OpenerSource
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
@@ -52,24 +53,35 @@ private val H2: List<String> = listOf("h2")
  * TLS trusts the certificate authorities of the system.
  *
  * @param scope the scope of the background work of the client.
+ * @param blocking the dispatcher of the blocking work of the client, such as DNS lookups and the TLS handshakes it
+ *   offloads; [Dispatchers.IO] unless another is given.
  * @param configure configures the client.
  * @return the client.
  * @throws com.davils.kore.core.validation.report.ValidationException if the configuration is not valid; the report
  *   lists every violation and quotes no secret.
  * @since 1.0.0
  */
-public fun etcdClient(scope: CoroutineScope, configure: ClientConfigurationBuilder.() -> Unit): EtcdClient {
+public fun etcdClient(
+    scope: CoroutineScope,
+    blocking: CoroutineDispatcher = Dispatchers.IO,
+    configure: ClientConfigurationBuilder.() -> Unit,
+): EtcdClient {
     val builder = ClientConfigurationBuilder()
     builder.configure()
     val configuration = builder.build()
-    return DefaultEtcdClient(configuration, scope, channelsOf(configuration))
+    return DefaultEtcdClient(
+        configuration = configuration,
+        parent = scope,
+        channels = channelsOf(configuration, blocking),
+        blocking = blocking,
+    )
 }
 
-private fun channelsOf(configuration: ClientConfiguration): ChannelSource {
+private fun channelsOf(configuration: ClientConfiguration, blocking: CoroutineDispatcher): ChannelSource {
     configuration.channelOpener?.let { opener -> return OpenerSource(opener) }
     val isSecure = configuration.discovery.isSecure
     val tls = configuration.tls?.context ?: systemTls().takeIf { isSecure }
-    return NettyTransport(configuration, tls, Dispatchers.IO.asExecutor())
+    return NettyTransport(configuration, tls, blocking.asExecutor())
 }
 
 private fun systemTls(): TlsContext {
