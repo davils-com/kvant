@@ -5,6 +5,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.1.0 - 2026-12-01
+
+### Added
+
+- **`timeouts { attempt }`.** Every attempt of a read waits at most this long, five seconds by default and never
+  longer than `call`, before it is retried on another member, so a member that hangs no longer holds a read until
+  its call deadline.
+- **`timeouts { streamProbe }`.** A watch stream that has been silent this long, ten seconds by default, is probed
+  with a progress request; a stream whose member does not answer within `attempt` is moved to another member and
+  resumes there without a gap and without a duplicate.
+- **`TestMember.freeze()` and `thaw()`.** A member of the etcd in memory that behaves like a paused process: it keeps
+  its connections open and answers nothing.
+
+### Fixed
+
+- **A hanging member no longer stalls the client.** A member that keeps its connections open but stops answering, for
+  example a paused or overloaded process, is suspected for a while and asked last; reads fail over within `attempt`,
+  keepalives move to another member before the lease runs out, and watches move on after their probe.
+- **The version check of a member is bounded.** A member that does not answer its version check within `attempt` is
+  treated as failed instead of holding every call that waits for it.
+- **Closing a client after its transport ended.** Cancelling a stream whose event loop had already terminated threw
+  `RejectedExecutionException`; the stream is now closed quietly.
+
+### Security
+
+- **A paused leader revokes leases.** `SECURITY.md` and the README now state that a leader of etcd that comes back
+  from a pause revokes a lease that expired in its own view, and how long a lease must live to outlive such a pause.
+
 ## 1.0.0 - 2026-11-30
 
 ### Added
