@@ -26,12 +26,16 @@ import org.testcontainers.containers.Network
 import org.testcontainers.containers.wait.strategy.Wait
 import org.testcontainers.lifecycle.Startables
 import org.testcontainers.utility.DockerImageName
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 val VERSIONS: List<String> = listOf("v3.5.36", "v3.6.17", "v3.7.4")
 
 private const val CLIENT_PORT: Int = 2379
 private const val PEER_PORT: Int = 2380
+
+private val perAttempt: Duration = 1500.milliseconds
 
 class EtcdCluster(private val network: Network, val containers: List<GenericContainer<*>>) : AutoCloseable {
     private val urls: List<String> get() = containers.map(::urlOf)
@@ -41,7 +45,10 @@ class EtcdCluster(private val network: Network, val containers: List<GenericCont
         return etcdClient(scope) {
             discovery { static(reached.map(Endpoint::parse)) }
             insecureTransport()
-            timeouts { call = 5.seconds }
+            timeouts {
+                call = 5.seconds
+                attempt = perAttempt
+            }
         }
     }
 
