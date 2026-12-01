@@ -24,6 +24,7 @@ import com.davils.kore.core.concurrency.guard
 import com.davils.kvant.core.protocol.Message
 import io.grpc.ClientCall
 import kotlinx.coroutines.channels.ReceiveChannel
+import java.util.concurrent.RejectedExecutionException
 
 private const val CLOSED_BY_CLIENT: String = "The stream was closed by the client"
 
@@ -50,6 +51,10 @@ internal class Duplex(private val call: ClientCall<ByteArray, Message>, val inbo
     private fun cancelledLocked() {
         if (!isOpen) return
         isOpen = false
-        call.cancel(CLOSED_BY_CLIENT, null)
+        try {
+            call.cancel(CLOSED_BY_CLIENT, null)
+        } catch (_: RejectedExecutionException) {
+            return
+        }
     }
 }

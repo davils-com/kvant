@@ -22,8 +22,9 @@ import com.davils.kore.core.annotation.DavilsInternal
 import com.davils.kvant.core.protocol.Message
 import io.grpc.ClientCall
 import io.grpc.Metadata
+import java.util.concurrent.RejectedExecutionException
 
-class RecordingCall : ClientCall<ByteArray, Message>() {
+class RecordingCall(private val isRejecting: Boolean = false) : ClientCall<ByteArray, Message>() {
     var requested: Int = 0
         private set
     var sent: Int = 0
@@ -39,6 +40,7 @@ class RecordingCall : ClientCall<ByteArray, Message>() {
 
     override fun cancel(message: String?, cause: Throwable?) {
         cancels += 1
+        if (isRejecting) throw RejectedExecutionException("The event loop has terminated")
     }
 
     override fun halfClose() = Unit

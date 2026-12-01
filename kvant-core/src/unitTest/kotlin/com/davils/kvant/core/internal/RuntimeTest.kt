@@ -76,6 +76,14 @@ class RuntimeTest : FunSpec({
             call.sent shouldBe 1
             call.cancels shouldBe 1
         }
+
+        test("is closed when its transport has already terminated") {
+            val call = RecordingCall(isRejecting = true)
+            val duplex = Duplex(call, Channel<StreamEvent>())
+            duplex.cancel()
+            duplex.send(ByteArray(1)) shouldBe false
+            call.cancels shouldBe 1
+        }
     }
 
     context("a unary call") {
