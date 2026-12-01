@@ -125,7 +125,7 @@ internal class FakeServer(
                 }
 
                 override fun onHalfClose() {
-                    answered(call, caller, requests.single())
+                    if (!member.isFrozen) answered(call, caller, requests.single())
                 }
             }
         }
@@ -156,7 +156,13 @@ internal class FakeServer(
     private inner class WatchHandler : ServerCallHandler<Message, Message> {
         override fun startCall(call: ServerCall<Message, Message>, headers: Metadata): ServerCall.Listener<Message> {
             val caller = callerOf(headers)
-            val stream = FakeWatchStream(state = state, call = call, memberId = member.id, caller = caller)
+            val stream = FakeWatchStream(
+                state = state,
+                call = call,
+                memberId = member.id,
+                caller = caller,
+                isFrozen = { member.isFrozen },
+            )
             val refused = refusal(WatchService.WATCH, caller)
             call.sendHeaders(Metadata())
             if (refused != null) {
@@ -168,7 +174,7 @@ internal class FakeServer(
             return object : ServerCall.Listener<Message>() {
                 override fun onMessage(message: Message) {
                     if (member.isDown) return stream.closed(DOWN)
-                    stream.received(message)
+                    if (!member.isFrozen) stream.received(message)
                     call.request(1)
                 }
 
@@ -202,7 +208,7 @@ internal class FakeServer(
             return object : ServerCall.Listener<Message>() {
                 override fun onMessage(message: Message) {
                     if (member.isDown) return closed(call, DOWN)
-                    call.sendMessage(renewed(message.long(LeaseKeepAliveRequestMessage.ID)))
+                    if (!member.isFrozen) call.sendMessage(renewed(message.long(LeaseKeepAliveRequestMessage.ID)))
                     call.request(1)
                 }
 

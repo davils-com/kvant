@@ -41,6 +41,7 @@ internal class FakeWatchStream(
     private val call: ServerCall<Message, Message>,
     private val memberId: Long,
     private val caller: Caller,
+    private val isFrozen: () -> Boolean,
 ) {
     private val lock: Guard = guard()
     private val watchers: MutableMap<Long, FakeWatcher> = mutableMapOf()
@@ -156,6 +157,7 @@ internal class FakeWatchStream(
     }
 
     private fun sent(response: Message) {
+        if (isFrozen()) return
         lock.locked {
             if (isOpen) call.sendMessage(response)
         }

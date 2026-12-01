@@ -58,6 +58,26 @@ public class TestMember internal constructor(private val member: FakeMember, pub
         member.isDown = false
     }
 
+    /**
+     * Freezes the member like a paused process: it keeps its connections open, but answers no call, sends nothing on
+     * its streams and drops what it would have sent, until it is thawed. A client notices it only through its
+     * deadlines and its checks of the streams.
+     *
+     * @since 1.1.0
+     */
+    public fun freeze() {
+        member.isFrozen = true
+    }
+
+    /**
+     * Thaws a frozen member; it answers again from the next call or message on.
+     *
+     * @since 1.1.0
+     */
+    public fun thaw() {
+        member.isFrozen = false
+    }
+
     internal fun publish() {
         member.clientUrls = listOf(endpoint.toString())
     }

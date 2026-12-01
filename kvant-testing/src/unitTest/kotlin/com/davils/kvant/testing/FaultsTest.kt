@@ -46,6 +46,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -55,6 +56,8 @@ private val PUT: String = KvService.PUT.fullName
 private val WATCH: String = WatchService.WATCH.fullName
 private val KEEP_ALIVE: String = LeaseService.LEASE_KEEP_ALIVE.fullName
 private val SETTLE = 300.milliseconds
+private val QUIET = 500.milliseconds
+private val LEASE_TTL = 30.seconds
 
 class FaultsTest : FunSpec({
     context("a planned failure") {
@@ -213,6 +216,34 @@ class FaultsTest : FunSpec({
                 member.up()
                 val status = client.maintenance.status(member.endpoint)
                 status.header.memberId shouldBe member.id
+            }
+        }
+
+        test("that is frozen keeps its streams open but answers nothing until it is thawed") {
+            withEtcd(options = { members = 2 }) { etcd, client ->
+                val (member, other) = etcd.members
+                val only = etcd.client(this, reached = listOf(member)) {
+                    timeouts { call = 1.seconds }
+                    resilience { retry { maxAttempts = 1 } }
+                }
+                val writer = etcd.client(this, reached = listOf(other))
+                val start = writer.write(KEY to "1")
+                val lease = client.leases.grant(LEASE_TTL)
+                val watched = only.watcher.watch(KEY.bytes) { startRevision = start }
+                val values = async { watched.take(2).toList() }
+                delay(SETTLE)
+                member.freeze()
+                writer.write(KEY to "2")
+                failureOf { only.valueOf(KEY) } shouldBe EtcdFailure.DeadlineExceeded
+                withTimeoutOrNull(QUIET) { only.leases.keepAlive(lease.id).first() } shouldBe null
+                withTimeoutOrNull(QUIET) { only.watcher.watch("$KEY/other".bytes).first() } shouldBe null
+                values.isCompleted shouldBe false
+                member.thaw()
+                values.cancel()
+                only.close()
+                writer.close()
+                val thawed = etcd.client(this, reached = listOf(member))
+                thawed.use { reached -> reached.valueOf(KEY) shouldBe "2" }
             }
         }
     }

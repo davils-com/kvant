@@ -25,4 +25,7 @@ internal class FakeMember(
 ) {
     @Volatile
     var isDown: Boolean = false
+
+    @Volatile
+    var isFrozen: Boolean = false
 }

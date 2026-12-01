@@ -53,9 +53,11 @@ public final class com/davils/kvant/testing/TestEtcdsKt {
 
 public final class com/davils/kvant/testing/TestMember {
 	public final fun down ()V
+	public final fun freeze ()V
 	public final fun getEndpoint ()Lcom/davils/kvant/core/endpoint/Endpoint;
 	public final fun getId ()J
 	public final fun isDown ()Z
+	public final fun thaw ()V
 	public fun toString ()Ljava/lang/String;
 	public final fun up ()V
 }
