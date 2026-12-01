@@ -21,10 +21,10 @@ package com.davils.kvant.core.internal.client
 import com.davils.kontinuity.bulkhead.Bulkhead
 import com.davils.kontinuity.retry.Retry
 import com.davils.kore.core.annotation.DavilsInternal
+import com.davils.kvant.core.config.Timeouts
 import com.davils.kvant.core.internal.grpc.Descriptors
 import com.davils.kvant.core.internal.transport.EndpointPool
 import com.davils.kvant.core.protocol.MessageCodec
-import kotlin.time.Duration
 
 internal class InvokerParts(
     val pool: EndpointPool,
@@ -33,8 +33,7 @@ internal class InvokerParts(
     val retry: Retry,
     val bulkhead: Bulkhead?,
     val reporter: Reporter,
-    val callTimeout: Duration,
-    val connectTimeout: Duration,
+    val timeouts: Timeouts,
     val isLeaderRequired: Boolean,
     val isClosed: () -> Boolean,
 )

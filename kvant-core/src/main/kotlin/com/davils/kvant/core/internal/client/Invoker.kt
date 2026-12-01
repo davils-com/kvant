@@ -39,6 +39,7 @@ import com.davils.kvant.core.protocol.Rpc
 import com.davils.kvant.core.telemetry.ClientEvent
 import io.grpc.CallOptions
 import io.grpc.Metadata
+import io.grpc.Status
 import io.grpc.StatusException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -62,13 +63,23 @@ internal class Invoker(private val parts: InvokerParts) {
         parts.reporter,
     )
 
-    val callTimeout: Duration get() = parts.callTimeout
+    val callTimeout: Duration get() = parts.timeouts.call
+
+    val attemptTimeout: Duration get() = parts.timeouts.attempt
+
+    val streamProbe: Duration get() = parts.timeouts.streamProbe
+
+    private val connectTimeout: Duration get() = parts.timeouts.connect
+
+    fun fault(endpoint: Endpoint, cause: Throwable) {
+        parts.pool.fault(endpoint, cause)
+    }
 
     suspend fun unary(call: UnaryCall): Message {
         val bytes = encoded(call.request)
         val started = TimeSource.Monotonic.markNow()
         val span = parts.reporter.tracer.start(call.rpc.fullName, SpanKind.Client)
-        val deadline = Deadline.after(parts.callTimeout)
+        val deadline = Deadline.after(callTimeout)
         try {
             val response = guarded(isBulkheaded = call.isGated) {
                 retried { attempt ->
@@ -96,7 +107,7 @@ internal class Invoker(private val parts: InvokerParts) {
 
     fun serverStream(rpc: Rpc, request: Message, endpoint: Endpoint?): Flow<Message> = flow {
         val bytes = encoded(request)
-        val attempt = acquired(endpoint, parts.connectTimeout)
+        val attempt = acquired(endpoint, connectTimeout)
         val token = tokenFor(attempt)
         var isSettled = false
         try {
@@ -122,7 +133,7 @@ internal class Invoker(private val parts: InvokerParts) {
     }
 
     suspend fun duplex(rpc: Rpc, endpoint: Endpoint?): Opened {
-        val attempt = acquired(endpoint, parts.connectTimeout)
+        val attempt = acquired(endpoint, connectTimeout)
         val token = tokenFor(attempt)
         val stream = openDuplex(
             channel = attempt.node.channel,
@@ -164,10 +175,10 @@ internal class Invoker(private val parts: InvokerParts) {
 
     private suspend fun attemptOnce(call: UnaryCall, bytes: ByteArray, deadline: Deadline, number: Int): Message {
         checkUsable(deadline)
-        val attempt = parts.pool.acquire(call.endpoint, deadline.within(parts.connectTimeout), call.isGated)
+        val attempt = parts.pool.acquire(call.endpoint, deadline.within(connectTimeout), call.isGated)
             ?: throw RetryableAttempt(EtcdFailure.Unreachable, null)
         val token = tokenOf(call, attempt)
-        val options = optionsWithin(deadline, attempt)
+        val options = optionsWithin(deadline, attempt, call.isWrite)
         var isSettled = false
         try {
             val response = unaryCall(
@@ -182,19 +193,45 @@ internal class Invoker(private val parts: InvokerParts) {
             return response
         } catch (failure: StatusException) {
             isSettled = true
-            throw judged(call = call, failure = failure, attempt = attempt, token = token, number = number)
+            throw expiredOrNull(call = call, failure = failure, attempt = attempt, deadline = deadline, number = number)
+                ?: judged(call = call, failure = failure, attempt = attempt, token = token, number = number)
         } finally {
             if (!isSettled) attempt.released()
         }
     }
 
-    private fun optionsWithin(deadline: Deadline, attempt: Attempt): CallOptions {
+    private fun optionsWithin(deadline: Deadline, attempt: Attempt, isWrite: Boolean): CallOptions {
         val remaining = deadline.remaining.inWholeMilliseconds
         if (remaining <= 0L) {
             attempt.released()
             throw EtcdException(EtcdFailure.DeadlineExceeded)
         }
-        return CallOptions.DEFAULT.withDeadlineAfter(remaining, TimeUnit.MILLISECONDS)
+        val bounded = remaining.takeIf { isWrite } ?: minOf(a = remaining, b = attemptTimeout.inWholeMilliseconds)
+        return CallOptions.DEFAULT.withDeadlineAfter(bounded, TimeUnit.MILLISECONDS)
+    }
+
+    private fun expiredOrNull(
+        call: UnaryCall,
+        failure: StatusException,
+        attempt: Attempt,
+        deadline: Deadline,
+        number: Int,
+    ): Throwable? {
+        val isAttemptExpired = failure.status.code == Status.Code.DEADLINE_EXCEEDED && !deadline.isExpired
+        if (call.isWrite || !isAttemptExpired) return null
+        parts.pool.suspect(attempt.node)
+        attempt.failed(failure)
+        val status = failure.status.code
+        val code = StatusCode.of(status.value())
+        parts.reporter.publish {
+            ClientEvent.Retrying(
+                client = parts.reporter.client,
+                method = call.rpc.fullName,
+                attempt = number,
+                code = code,
+            )
+        }
+        return RetryableAttempt(EtcdFailure.DeadlineExceeded, failure)
     }
 
     private fun checkUsable(deadline: Deadline) {

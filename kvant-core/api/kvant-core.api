@@ -281,11 +281,13 @@ public final class com/davils/kvant/core/config/ResilienceBuilder$Companion {
 }
 
 public final class com/davils/kvant/core/config/Timeouts : com/davils/kore/core/validation/Validatable {
+	public final fun getAttempt-UwyO8pc ()J
 	public final fun getCall-UwyO8pc ()J
 	public final fun getClose-UwyO8pc ()J
 	public final fun getConnect-UwyO8pc ()J
 	public final fun getKeepAliveTime-UwyO8pc ()J
 	public final fun getKeepAliveTimeout-UwyO8pc ()J
+	public final fun getStreamProbe-UwyO8pc ()J
 	public fun toString ()Ljava/lang/String;
 	public fun validate (Lcom/davils/kore/core/validation/ValidationScope;)V
 }
@@ -294,25 +296,31 @@ public final class com/davils/kvant/core/config/TimeoutsBuilder : com/davils/kor
 	public static final field Companion Lcom/davils/kvant/core/config/TimeoutsBuilder$Companion;
 	public synthetic fun assemble ()Lcom/davils/kore/core/validation/Validatable;
 	protected fun assemble ()Lcom/davils/kvant/core/config/Timeouts;
+	public final fun getAttempt-UwyO8pc ()J
 	public final fun getCall-UwyO8pc ()J
 	public final fun getClose-UwyO8pc ()J
 	public final fun getConnect-UwyO8pc ()J
 	public final fun getKeepAliveTime-UwyO8pc ()J
 	public final fun getKeepAliveTimeout-UwyO8pc ()J
+	public final fun getStreamProbe-UwyO8pc ()J
 	protected fun getSubject ()Ljava/lang/String;
+	public final fun setAttempt-LRDsOJo (J)V
 	public final fun setCall-LRDsOJo (J)V
 	public final fun setClose-LRDsOJo (J)V
 	public final fun setConnect-LRDsOJo (J)V
 	public final fun setKeepAliveTime-LRDsOJo (J)V
 	public final fun setKeepAliveTimeout-LRDsOJo (J)V
+	public final fun setStreamProbe-LRDsOJo (J)V
 }
 
 public final class com/davils/kvant/core/config/TimeoutsBuilder$Companion {
+	public final fun getDEFAULT_ATTEMPT-UwyO8pc ()J
 	public final fun getDEFAULT_CALL-UwyO8pc ()J
 	public final fun getDEFAULT_CLOSE-UwyO8pc ()J
 	public final fun getDEFAULT_CONNECT-UwyO8pc ()J
 	public final fun getDEFAULT_KEEP_ALIVE_TIME-UwyO8pc ()J
 	public final fun getDEFAULT_KEEP_ALIVE_TIMEOUT-UwyO8pc ()J
+	public final fun getDEFAULT_STREAM_PROBE-UwyO8pc ()J
 }
 
 public final class com/davils/kvant/core/config/VersionPolicy : com/davils/kore/core/validation/Validatable {

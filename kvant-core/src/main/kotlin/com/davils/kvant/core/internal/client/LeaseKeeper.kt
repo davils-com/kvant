@@ -98,33 +98,44 @@ internal class LeaseKeeper(
                 if (invoker.isGivenUp(refused.failure)) failAll(refused)
                 null
             }
-            if (opened != null) renewing(opened)
+            val isStalled = opened?.let { stream -> renewing(stream) } == true
             expireOverdue()
-            delay(REOPEN_DELAY)
+            if (!isStalled) delay(REOPEN_DELAY)
         }
     }
 
-    private suspend fun renewing(opened: Opened) {
+    private suspend fun renewing(opened: Opened): Boolean {
         val stream = opened.stream
-        try {
+        val liveness = Liveness()
+        return try {
             coroutineScope {
                 stream.request(1)
-                val reader = launch { read(opened) }
-                while (reader.isActive && hasLeases()) {
-                    due().forEach { id -> stream.send(invoker.encoded(requestOf(id))) }
+                val reader = launch { read(opened, liveness) }
+                while (reader.isActive && hasLeases() && !liveness.isStalled(stallLimit())) {
+                    val due = due()
+                    due.forEach { id -> stream.send(invoker.encoded(requestOf(id))) }
+                    if (due.isNotEmpty()) liveness.asked()
                     expireOverdue()
                     delay(TICK)
                 }
+                val isStalled = liveness.isStalled(stallLimit())
+                if (isStalled) stalled(opened)
                 reader.cancel()
+                isStalled
             }
         } finally {
             stream.cancel()
         }
     }
 
-    private suspend fun read(opened: Opened) {
+    private fun stalled(opened: Opened) {
+        invoker.fault(opened.endpoint, EtcdException(EtcdFailure.DeadlineExceeded))
+    }
+
+    private suspend fun read(opened: Opened, liveness: Liveness) {
         var event = opened.stream.inbox.receive()
         while (event is StreamEvent.Received) {
+            liveness.heard()
             renewed(event.message)
             opened.stream.request(1)
             event = opened.stream.inbox.receive()
@@ -141,6 +152,7 @@ internal class LeaseKeeper(
             val now = TimeSource.Monotonic.markNow()
             lease.renewAt = now + ttl.seconds / RENEW_FRACTION
             lease.expiresAt = now + ttl.seconds
+            lease.ttl = ttl.seconds
             lease.subscribers.forEach { subscriber -> subscriber.trySend(ttl.seconds) }
         }
     }
@@ -171,6 +183,10 @@ internal class LeaseKeeper(
             kept.values.forEach { lease -> lease.subscribers.forEach { subscriber -> subscriber.close(failure) } }
             kept.clear()
         }
+    }
+
+    private suspend fun stallLimit(): Duration = lock.withLock {
+        kept.values.fold(invoker.attemptTimeout) { limit, lease -> minOf(a = limit, b = lease.ttl / RENEW_FRACTION) }
     }
 
     private suspend fun hasLeases(): Boolean = lock.withLock { kept.isNotEmpty() }

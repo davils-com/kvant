@@ -21,6 +21,7 @@ import com.davils.kvant.core.endpoint.Endpoint
 import io.grpc.ConnectivityState
 import io.grpc.ManagedChannel
 import kotlinx.coroutines.sync.Mutex
+import kotlin.time.TimeMark
 
 internal class Node(val endpoint: Endpoint, val channel: ManagedChannel, val breaker: CircuitBreaker?) {
     val gateLock: Mutex = Mutex()
@@ -31,7 +32,12 @@ internal class Node(val endpoint: Endpoint, val channel: ManagedChannel, val bre
     @Volatile
     var memberId: Long = 0L
 
+    @Volatile
+    var suspectUntil: TimeMark? = null
+
     val isRefused: Boolean get() = verdict == GateVerdict.REFUSED
+
+    val isSuspect: Boolean get() = suspectUntil?.hasPassedNow() == false
 
     fun state(isConnecting: Boolean): ConnectivityState = channel.getState(isConnecting)
 }

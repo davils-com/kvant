@@ -37,8 +37,12 @@ import kotlin.concurrent.atomics.fetchAndIncrement
 import kotlin.coroutines.resume
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 private val POLL: Duration = 100.milliseconds
+
+private const val SUSPECT_ATTEMPTS: Int = 4
+private const val GATE_TIMEOUT: String = "The member did not answer the check of its version in time"
 
 internal class EndpointPool(private val settings: PoolSettings) {
     private val lock: Guard = guard()
@@ -71,6 +75,16 @@ internal class EndpointPool(private val settings: PoolSettings) {
             if (taken == null) awaitChange(candidates)
         }
         taken
+    }
+
+    fun fault(endpoint: Endpoint, cause: Throwable) {
+        val node = lock.locked { nodes.firstOrNull { found -> found.endpoint == endpoint } } ?: return
+        suspect(node)
+        permitted(node)?.failed(cause)
+    }
+
+    fun suspect(node: Node) {
+        node.suspectUntil = TimeSource.Monotonic.markNow() + settings.gateTimeout * SUSPECT_ATTEMPTS
     }
 
     fun close(): List<ManagedChannel> = lock.locked {
@@ -110,14 +124,24 @@ internal class EndpointPool(private val settings: PoolSettings) {
 
     private suspend fun isAdmitted(node: Node): Boolean {
         node.verdict?.let { verdict -> return verdict == GateVerdict.ADMITTED }
-        val verdict = node.gateLock.withLock { node.verdict ?: settings.gate(node, this)?.also { node.verdict = it } }
+        var isAnswered = false
+        val verdict = withTimeoutOrNull(settings.gateTimeout) {
+            val checked = node.gateLock.withLock {
+                node.verdict ?: settings.gate(node, this@EndpointPool)?.also { found -> node.verdict = found }
+            }
+            isAnswered = true
+            checked
+        }
+        if (!isAnswered) suspect(node)
+        if (!isAnswered) permitted(node)?.failed(IllegalStateException(GATE_TIMEOUT))
         return verdict == GateVerdict.ADMITTED
     }
 
     private fun ordered(pinned: Endpoint?): List<Node> {
         val current = lock.locked { nodes }.filterNot(Node::isRefused)
         if (pinned != null) return current.filter { node -> node.endpoint == pinned }
-        return preferred(rotated(current))
+        val (suspects, trusted) = preferred(rotated(current)).partition(Node::isSuspect)
+        return trusted + suspects
     }
 
     private fun rotated(current: List<Node>): List<Node> {

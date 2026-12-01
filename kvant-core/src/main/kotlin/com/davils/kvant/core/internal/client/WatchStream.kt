@@ -45,6 +45,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.ClosedSendChannelException
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -70,6 +71,7 @@ internal class WatchStream(
     private var current: Duplex? = null
     private var currentToken: String? = null
     private val creating: ArrayDeque<Long> = ArrayDeque()
+    private val progress: ArrayDeque<Boolean> = ArrayDeque()
     private var job: Job? = null
 
     suspend fun add(subscription: Subscription) {
@@ -99,7 +101,10 @@ internal class WatchStream(
     }
 
     suspend fun requestProgress() {
-        lock.withLock { current?.send(invoker.encoded(PROGRESS)) }
+        lock.withLock {
+            val isSent = current?.send(invoker.encoded(PROGRESS)) == true
+            if (isSent) progress.addLast(true)
+        }
     }
 
     suspend fun failAll(failure: EtcdException) {
@@ -134,7 +139,13 @@ internal class WatchStream(
         try {
             resumed(stream, opened.token)
             stream.request(1)
-            judged(read(stream), opened.token)
+            val probe = WatchProbe(invoker = invoker, opened = opened, ask = ::askedProgress)
+            coroutineScope {
+                val prober = launch { probe.run() }
+                val closed = read(stream, probe.liveness)
+                prober.cancel()
+                judged(closed, opened.token)
+            }
         } finally {
             withContext(NonCancellable) { lock.withLock { current = null } }
             stream.cancel()
@@ -146,6 +157,7 @@ internal class WatchStream(
             current = stream
             currentToken = token
             creating.clear()
+            progress.clear()
             subscriptions.values.forEach { subscription ->
                 if (subscription.isCreated) {
                     reporter.publish { ClientEvent.WatchResumed(reporter.client, subscription.next) }
@@ -158,9 +170,17 @@ internal class WatchStream(
         }
     }
 
-    private suspend fun read(stream: Duplex): StreamEvent.Closed {
+    private suspend fun askedProgress(stream: Duplex) {
+        lock.withLock {
+            val isSent = stream.send(invoker.encoded(PROGRESS))
+            if (isSent) progress.addLast(false)
+        }
+    }
+
+    private suspend fun read(stream: Duplex, liveness: Liveness): StreamEvent.Closed {
         var event = stream.inbox.receive()
         while (event is StreamEvent.Received) {
+            liveness.heard()
             dispatched(event.message)
             stream.request(1)
             event = stream.inbox.receive()
@@ -176,7 +196,7 @@ internal class WatchStream(
         val id = response.long(WatchResponseMessage.WATCH_ID)
         val header = headerOf(response.child(WatchResponseMessage.HEADER))
         if (id == BROADCAST && response.bool(WatchResponseMessage.CREATED)) return refusedCreation(response)
-        if (id == BROADCAST) return broadcast(WatchResponse(header, emptyList()))
+        if (id == BROADCAST) return progressed(WatchResponse(header, emptyList()))
         val subscription = lock.withLock { subscriptions[id] }
         subscription?.let { found -> handled(found, response, header) }
     }
@@ -251,6 +271,11 @@ internal class WatchStream(
         val last = fresh.lastOrNull()?.kv
         subscription.next = last?.run { modRevision + 1 } ?: maxOf(a = subscription.next, b = revision + 1)
         sent(subscription, WatchResponse(response.header, fresh))
+    }
+
+    private suspend fun progressed(response: WatchResponse) {
+        val isAsked = lock.withLock { progress.removeFirstOrNull() } != false
+        if (isAsked) broadcast(response)
     }
 
     private suspend fun broadcast(response: WatchResponse) {

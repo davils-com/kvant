@@ -21,6 +21,7 @@ import com.davils.kore.core.random.Entropy
 import com.davils.kvant.core.endpoint.Endpoint
 import com.davils.kvant.core.endpoint.EndpointSelection
 import io.grpc.ManagedChannel
+import kotlin.time.Duration
 
 internal class PoolSettings(
     val opener: (Endpoint) -> ManagedChannel,
@@ -28,4 +29,5 @@ internal class PoolSettings(
     val gate: suspend (Node, EndpointPool) -> GateVerdict?,
     val selection: EndpointSelection,
     val entropy: Entropy,
+    val gateTimeout: Duration,
 )

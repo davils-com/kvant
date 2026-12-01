@@ -57,6 +57,30 @@ public class TimeoutsBuilder internal constructor() : ValidatingBuilder<Timeouts
         }
 
     /**
+     * See [Timeouts.attempt]; [DEFAULT_ATTEMPT] unless it is set.
+     *
+     * @throws IllegalStateException if this builder was evaluated already.
+     * @since 1.1.0
+     */
+    public var attempt: Duration = DEFAULT_ATTEMPT
+        set(value) {
+            checkOpen()
+            field = value
+        }
+
+    /**
+     * See [Timeouts.streamProbe]; [DEFAULT_STREAM_PROBE] unless it is set.
+     *
+     * @throws IllegalStateException if this builder was evaluated already.
+     * @since 1.1.0
+     */
+    public var streamProbe: Duration = DEFAULT_STREAM_PROBE
+        set(value) {
+            checkOpen()
+            field = value
+        }
+
+    /**
      * See [Timeouts.keepAliveTime]; [DEFAULT_KEEP_ALIVE_TIME] unless it is set.
      *
      * @throws IllegalStateException if this builder was evaluated already.
@@ -113,6 +137,20 @@ public class TimeoutsBuilder internal constructor() : ValidatingBuilder<Timeouts
          * @since 1.0.0
          */
         public val DEFAULT_CALL: Duration = 15.seconds
+
+        /**
+         * The timeout of one attempt unless another is set: 5 seconds.
+         *
+         * @since 1.1.0
+         */
+        public val DEFAULT_ATTEMPT: Duration = 5.seconds
+
+        /**
+         * The silence after which a stream is probed unless another is set: 10 seconds.
+         *
+         * @since 1.1.0
+         */
+        public val DEFAULT_STREAM_PROBE: Duration = 10.seconds
 
         /**
          * The keepalive time unless another is set: 30 seconds.

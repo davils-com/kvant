@@ -24,6 +24,7 @@ internal class KeptLease(val id: Long) {
     val subscribers: MutableSet<SendChannel<Duration>> = mutableSetOf()
     var renewAt: TimeMark? = null
     var expiresAt: TimeMark? = null
+    var ttl: Duration = Duration.INFINITE
 
     val isDue: Boolean get() = renewAt?.hasPassedNow() != false
 

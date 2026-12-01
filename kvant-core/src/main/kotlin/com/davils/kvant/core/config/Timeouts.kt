@@ -46,6 +46,26 @@ public class Timeouts internal constructor(builder: TimeoutsBuilder) : Validatab
     public val call: Duration = builder.call
 
     /**
+     * How long one attempt of a call may wait for its member; a longer value than [call] is cut to [call], so that
+     * a client that set only [call] keeps its behaviour. A read whose attempt runs out while
+     * [call] still leaves time is tried again on another member, and the member is counted as faulty, so that a
+     * member that hangs instead of failing, such as a paused process, never holds a read for the whole [call]. It
+     * also bounds how long a stream may wait for the answer to a probe or a renewal before it moves to another
+     * member. A write is never cut short by it, because a write whose attempt ran out may have been applied.
+     *
+     * @since 1.1.0
+     */
+    public val attempt: Duration = minOf(a = builder.attempt, b = builder.call)
+
+    /**
+     * How long a watch stream may stay silent before the client asks its member for progress; a member that does
+     * not answer within [attempt] is left, and every watch resumes on another member after its last revision.
+     *
+     * @since 1.1.0
+     */
+    public val streamProbe: Duration = builder.streamProbe
+
+    /**
      * How long a connection may stay silent before HTTP/2 pings it; at least
      * [Limits.MIN_KEEPALIVE_MILLIS] milliseconds, because etcd closes a connection that pings more often.
      *
@@ -77,6 +97,8 @@ public class Timeouts internal constructor(builder: TimeoutsBuilder) : Validatab
     override fun ValidationScope.validate() {
         checkDuration(::connect, connect)
         checkDuration(::call, call)
+        checkDuration(::attempt, attempt)
+        checkDuration(::streamProbe, streamProbe)
         checkDuration(
             property = ::keepAliveTime,
             value = keepAliveTime,
@@ -92,6 +114,6 @@ public class Timeouts internal constructor(builder: TimeoutsBuilder) : Validatab
      * @return the timeouts as text.
      * @since 1.0.0
      */
-    override fun toString(): String = "Timeouts(connect=$connect, call=$call, keepAliveTime=$keepAliveTime, " +
-        "keepAliveTimeout=$keepAliveTimeout, close=$close)"
+    override fun toString(): String = "Timeouts(connect=$connect, call=$call, attempt=$attempt, " +
+        "streamProbe=$streamProbe, keepAliveTime=$keepAliveTime, keepAliveTimeout=$keepAliveTimeout, close=$close)"
 }

@@ -21,6 +21,7 @@ import com.davils.kvant.core.endpoint.EndpointSelection
 import com.davils.kvant.core.internal.transport.EndpointPool
 import com.davils.kvant.core.internal.transport.PoolSettings
 import io.grpc.inprocess.InProcessChannelBuilder
+import kotlin.time.Duration.Companion.seconds
 
 internal fun idlePool(): EndpointPool = EndpointPool(
     PoolSettings(
@@ -29,5 +30,6 @@ internal fun idlePool(): EndpointPool = EndpointPool(
         gate = { _, _ -> null },
         selection = EndpointSelection.ROUND_ROBIN,
         entropy = SecureEntropy,
+        gateTimeout = 5.seconds,
     ),
 )

@@ -116,6 +116,7 @@ internal class DefaultEtcdClient(
             gate = gate::verdictOf,
             selection = configuration.selection,
             entropy = SecureEntropy,
+            gateTimeout = configuration.timeouts.attempt,
         ),
     )
     private val invoker: Invoker = Invoker(invokerParts())
@@ -245,8 +246,7 @@ internal class DefaultEtcdClient(
             retry = retry(RETRY_NAME, retryConfig, environment),
             bulkhead = resilience.bulkhead?.let { config -> bulkhead(BULKHEAD_NAME, config, environment) },
             reporter = reporter,
-            callTimeout = configuration.timeouts.call,
-            connectTimeout = configuration.timeouts.connect,
+            timeouts = configuration.timeouts,
             isLeaderRequired = configuration.isLeaderRequired,
             isClosed = { closed.load() },
         )
