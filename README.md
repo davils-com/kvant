@@ -40,7 +40,7 @@ dependencyResolutionManagement {
 ```kotlin
 // build.gradle.kts
 dependencies {
-    implementation(platform("com.davils:kvant-bom:1.0.0"))
+    implementation(platform("com.davils:kvant-bom:1.1.0"))
     implementation("com.davils:kvant-core")
     implementation("com.davils:kvant-concurrency")
     testImplementation("com.davils:kvant-testing")
@@ -56,7 +56,10 @@ val client = etcdClient(scope) {
     tls(crypto) { trust { anchors = listOf(anchor) } }
     password("billing", password)
     namespace("/apps/billing/")
-    timeouts { call = 10.seconds }
+    timeouts {
+        call = 10.seconds
+        attempt = 3.seconds
+    }
     resilience { retry { maxAttempts = 5 } }
     telemetry {
         meters(registry)
@@ -94,6 +97,10 @@ A read that fails is retried on another member. A write is never retried once it
 outcome is unknown, it fails with `EtcdFailure.OutcomeUnknown`, so the caller decides. Every failure is an
 `EtcdException` with a sealed `EtcdFailure`; `attempt { }` turns a block into an `Outcome` instead.
 
+A member that hangs, such as a paused or overloaded process that keeps its connections open, does not hold the client:
+each attempt of a read ends after `timeouts.attempt` and goes to another member, and the hanging member is asked last
+until it answers again. A write that reached a hanging member fails with `EtcdFailure.OutcomeUnknown`.
+
 ## Watches and leases
 
 ```kotlin
@@ -108,6 +115,11 @@ client.leases.keepAlive(lease.id).collect { ttl -> }
 
 All watches of a client share one stream. A watch that loses its stream resumes at the next revision it has not
 seen, without a gap and without a duplicate, and fails with `EtcdFailure.Compacted` when that revision was compacted.
+A stream that has been silent for `timeouts.streamProbe` is probed with a progress request and moved to another
+member when its member does not answer. Keepalives move the same way. Give a lease a TTL well above the longest pause
+a member of the cluster may suffer plus a third of the TTL: a leader that comes back from a pause revokes a lease that
+expired in its own view, even when the new leader kept it alive. Reads fail with `ServerError.NO_LEADER` once their
+retries run out during an election, so let the retries cover the election timeout of the cluster.
 
 ## Coordination
 
@@ -163,8 +175,9 @@ testEtcd { members = 3 }.use { etcd ->
 
 The etcd in memory serves KV, transactions, watches, leases, auth, cluster and maintenance over the in-process
 transport of gRPC or over TCP and TLS, with faults for failed, corrupt and hanging answers, lost leaders, expired
-tokens and broken streams. `conformanceCases()` lists the behaviours it shares with real etcd; they run against etcd
-3.5, 3.6 and 3.7 in the integration tests of Kvant and can run against any etcd you want to trust.
+tokens and broken streams, and members that go down or freeze like a paused process. `conformanceCases()` lists the
+behaviours it shares with real etcd; they run against etcd 3.5, 3.6 and 3.7 in the integration tests of Kvant and can
+run against any etcd you want to trust.
 
 ## Building
 

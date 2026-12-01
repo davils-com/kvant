@@ -109,7 +109,9 @@ passes may come from an attacker. Kvant fails closed.
 The etcd in memory of `kvant-testing` must behave like etcd wherever the client can tell. Every behaviour the client
 relies on is a case of `conformanceCases()`; the cases run against the etcd in memory in the unit tests of
 `kvant-testing` and against etcd 3.5, 3.6 and 3.7 in the integration tests of `kvant-core`. When the client meets a
-behaviour of etcd the fake lacked, the fake learns it and a conformance case or an integration test pins it.
+behaviour of etcd the fake lacked, the fake learns it and a conformance case or an integration test pins it. A
+frozen `TestMember` stands for a paused etcd process; `HangingIntegrationTest` pins that the client survives the same
+pause of a real member in each of the three versions.
 
 ## Tests
 

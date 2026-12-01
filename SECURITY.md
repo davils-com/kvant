@@ -6,7 +6,8 @@ Security fixes are released for the latest minor version of the current major re
 
 | Version | Supported |
 |---------|-----------|
-| 1.0.x   | Yes       |
+| 1.1.x   | Yes       |
+| 1.0.x   | No        |
 
 ## Reporting a Vulnerability
 
@@ -76,6 +77,9 @@ The following are **not** vulnerabilities in Kvant:
 - **Progress reports of old etcd.** etcd before 3.5.8 may report progress while a watch still catches up; avoid
   `requestProgress()` against such members.
 - **Ordering of transactions.** `ordered()` checks reads only: a transaction may write, so it is never repeated.
+- **A paused leader revokes leases.** etcd lets a leader that comes back from a pause revoke a lease that expired in
+  its own view while a new leader kept it alive, and the client cannot prevent it. A session or lock on such a lease is
+  lost; give leases a TTL well above the longest pause a member may suffer plus a third of the TTL.
 - **A shared lease shares its locks.** A session that takes over the lease of another live session holds the same
   mutex keys as that session.
 
