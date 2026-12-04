@@ -18,10 +18,10 @@ package com.davils.kvant.testing.conformance
 
 /**
  * Lists every behaviour that a real etcd and the etcd in memory must share: reads, writes and transactions, watches,
- * leases, the cluster, maintenance and the users and roles of auth.
+ * the progress and history a mirror relies on, leases, the cluster, maintenance and the users and roles of auth.
  *
  * @return the cases, in the order in which they are best run.
  * @since 1.0.0
  */
 public fun conformanceCases(): List<ConformanceCase> =
-    KV_CASES + TXN_CASES + WATCH_CASES + LEASE_CASES + CLUSTER_CASES + AUTH_CASES
+    KV_CASES + TXN_CASES + WATCH_CASES + MIRROR_CASES + LEASE_CASES + CLUSTER_CASES + AUTH_CASES
