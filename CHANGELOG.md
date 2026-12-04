@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.2.0 - 2026-12-04
+
+### Added
+
+- **Warm history for mirrors.** `mirror(prefix) { historyFrom = revision }` emits every change of the prefix after
+  `historyFrom` up to the revision of the snapshot as `MirrorEvent.History` before `Synced`, so a cache can serve
+  consumers that resume from an older revision without reading the snapshot again. A history whose start etcd
+  compacted is skipped; a compaction after the first change of it arrived fails the mirror, so the history is either
+  complete or empty.
+- **Progress of mirrors.** `isProgressNotified` reports `MirrorEvent.Progress(revision)` after `Synced`, a revision the
+  mirror has seen every change up to; `isIsolated` gives the mirror a watch stream of its own, and
+  `progressRequests` asks etcd for progress on that stream.
+- **A bound on the snapshot of a mirror.** `maxKeys`, one million by default and at most one hundred million, fails a
+  mirror whose snapshot holds one key more with `ClientViolationCodes.TOO_MANY_KEYS` before that key is emitted; the
+  snapshot is never truncated.
+- **`WatchBuilder.progressRequests`.** A flow whose every element asks etcd for a notification of progress on the
+  stream of the watch, so a watch on a stream of its own can ask for progress without notifying every other stream.
+- **`Faults.compact(revision)` and `Faults.delayWatch(duration)`.** The etcd in memory compacts its history without a
+  call of a client and delays the messages of its watch streams in order, as a lagging member does.
+- **Conformance cases for mirrors.** Progress on a stream of its own, a progress report that follows every replayed
+  change and a watch that starts at the revision of a compaction.
+
+### Changed
+
+- **Mirrors are bounded.** A mirror whose snapshot holds more than one million keys now fails with
+  `ClientViolationCodes.TOO_MANY_KEYS`; raise `maxKeys` for larger prefixes.
+
 ## 1.1.0 - 2026-12-01
 
 ### Added
