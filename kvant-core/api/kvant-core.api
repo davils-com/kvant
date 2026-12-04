@@ -2137,6 +2137,7 @@ public final class com/davils/kvant/core/txn/ValueComparison {
 
 public final class com/davils/kvant/core/watch/WatchBuilder {
 	public final fun fromKey ()V
+	public final fun getProgressRequests ()Lkotlinx/coroutines/flow/Flow;
 	public final fun getStartRevision ()J
 	public final fun isDeleteIgnored ()Z
 	public final fun isIsolated ()Z
@@ -2149,6 +2150,7 @@ public final class com/davils/kvant/core/watch/WatchBuilder {
 	public final fun setIsolated (Z)V
 	public final fun setPreviousReturned (Z)V
 	public final fun setProgressNotified (Z)V
+	public final fun setProgressRequests (Lkotlinx/coroutines/flow/Flow;)V
 	public final fun setPutIgnored (Z)V
 	public final fun setStartRevision (J)V
 }

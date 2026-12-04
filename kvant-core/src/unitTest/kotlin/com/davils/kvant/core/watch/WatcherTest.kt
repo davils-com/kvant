@@ -32,16 +32,26 @@ import com.davils.kvant.core.namespace.namespaced
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.comparables.shouldBeGreaterThanOrEqualTo
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlin.time.Duration.Companion.milliseconds
 
 private val SETTLE = 300.milliseconds
 private const val KEY: String = "/w/1"
+
+private fun repeatedly(): Flow<Unit> = flow {
+    while (true) {
+        emit(Unit)
+        delay(SETTLE)
+    }
+}
 
 private fun valuesOf(events: List<WatchEvent>): List<String> = events.map { event -> event.kv.value.text }
 
@@ -143,6 +153,39 @@ class WatcherTest : FunSpec({
                 val responses = isolated.await()
                 responses.first().isProgressNotify shouldBe true
                 valuesOf(responses.last().events) shouldContainExactly listOf("1")
+            }
+        }
+
+        test("on a stream of its own asks for progress at every request it is given") {
+            withClient { client ->
+                val written = client.kv.write("/p" to "1")
+                val responses = client.watcher.responsesOf("/q", count = 2) {
+                    isIsolated = true
+                    progressRequests = repeatedly()
+                }
+                responses.forEach { response -> response.isProgressNotify shouldBe true }
+                responses.first().header.revision shouldBeGreaterThanOrEqualTo written
+            }
+        }
+
+        test("on the shared stream notifies every watch of the stream when it asks for progress") {
+            withClient { client ->
+                val other = async(start = CoroutineStart.UNDISPATCHED) { client.watcher.responsesOf("/o", count = 1) }
+                delay(SETTLE)
+                val asking = client.watcher.responsesOf("/a", count = 1) { progressRequests = repeatedly() }
+                asking.single().isProgressNotify shouldBe true
+                other.await().single().isProgressNotify shouldBe true
+            }
+        }
+
+        test("fails when its requests for progress fail") {
+            withClient { client ->
+                val failure = shouldThrow<IllegalStateException> {
+                    client.watcher.responsesOf("/f", count = 1) {
+                        progressRequests = flow { throw IllegalStateException("no more requests") }
+                    }
+                }
+                failure.message shouldBe "no more requests"
             }
         }
 

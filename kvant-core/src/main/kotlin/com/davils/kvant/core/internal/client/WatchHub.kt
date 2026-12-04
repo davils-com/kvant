@@ -23,8 +23,10 @@ import com.davils.kvant.core.internal.request.WatchSpec
 import com.davils.kvant.core.watch.WatchResponse
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
@@ -44,7 +46,10 @@ internal class WatchHub(
         open += subscription
         try {
             stream.add(subscription)
-            while (true) emit(subscription.outbox.receive())
+            coroutineScope {
+                spec.progressRequests?.let { requests -> launch { requests.collect { stream.requestProgress() } } }
+                while (true) emit(subscription.outbox.receive())
+            }
         } finally {
             open -= subscription
             withContext(NonCancellable) {

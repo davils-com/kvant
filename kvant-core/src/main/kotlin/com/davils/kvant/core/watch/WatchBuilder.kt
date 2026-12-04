@@ -21,6 +21,7 @@ import com.davils.kvant.core.internal.request.RangeEnd
 import com.davils.kvant.core.internal.request.WatchSpec
 import com.davils.kvant.core.internal.request.checkKey
 import com.davils.kvant.core.internal.request.refuse
+import kotlinx.coroutines.flow.Flow
 import kotlinx.io.bytestring.ByteString
 
 /**
@@ -81,6 +82,20 @@ public class WatchBuilder internal constructor() {
     public var isIsolated: Boolean = false
 
     /**
+     * Asks etcd for a notification of progress on the stream of this watch at every element, for as long as the watch
+     * is collected; `null`, for no requests, unless it is set.
+     *
+     * etcd answers a request once every watch of the stream has caught up, with the revision the stream has delivered
+     * everything up to, so no change at or below it can follow. On a stream of its own ([isIsolated]) only this watch
+     * is notified; on the shared stream every watch of that stream is. The flow is collected in the scope of the
+     * collector of the watch, a request made while the stream is being opened again is dropped, and a failure of the
+     * flow fails the watch.
+     *
+     * @since 1.2.0
+     */
+    public var progressRequests: Flow<Unit>? = null
+
+    /**
      * Follows every key that starts with the key; an empty key follows every key.
      *
      * @since 1.0.0
@@ -120,6 +135,7 @@ public class WatchBuilder internal constructor() {
             isDeleteIgnored = isDeleteIgnored,
             isProgressNotified = isProgressNotified,
             isIsolated = isIsolated,
+            progressRequests = progressRequests,
         )
     }
 }

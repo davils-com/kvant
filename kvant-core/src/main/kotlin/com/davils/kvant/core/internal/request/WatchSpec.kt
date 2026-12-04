@@ -16,6 +16,7 @@
 
 package com.davils.kvant.core.internal.request
 
+import kotlinx.coroutines.flow.Flow
 import kotlinx.io.bytestring.ByteString
 
 internal class WatchSpec(
@@ -27,4 +28,5 @@ internal class WatchSpec(
     val isDeleteIgnored: Boolean,
     val isProgressNotified: Boolean,
     val isIsolated: Boolean,
+    val progressRequests: Flow<Unit>?,
 )
