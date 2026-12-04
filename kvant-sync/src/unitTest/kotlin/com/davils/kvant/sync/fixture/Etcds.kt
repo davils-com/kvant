@@ -17,6 +17,7 @@
 package com.davils.kvant.sync.fixture
 
 import com.davils.kvant.core.EtcdClient
+import com.davils.kvant.testing.TestEtcd
 import com.davils.kvant.testing.testEtcd
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
@@ -40,6 +41,14 @@ suspend fun withClients(count: Int, block: suspend CoroutineScope.(List<EtcdClie
                     second.client(this).use { two -> withTimeout(TEST_TIMEOUT) { block(listOf(one, two).take(count)) } }
                 }
             }
+        }
+    }
+}
+
+suspend fun withEtcd(block: suspend CoroutineScope.(TestEtcd, EtcdClient) -> Unit) {
+    testEtcd().use { etcd ->
+        coroutineScope {
+            etcd.client(this).use { client -> withTimeout(TEST_TIMEOUT) { block(etcd, client) } }
         }
     }
 }

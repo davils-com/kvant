@@ -1,19 +1,42 @@
 public final class com/davils/kvant/sync/MirrorBuilder : com/davils/kore/core/dsl/ValidatingBuilder {
+	public static final field Companion Lcom/davils/kvant/sync/MirrorBuilder$Companion;
+	public static final field DEFAULT_MAX_KEYS I
+	public static final field MAX_KEYS I
 	public synthetic fun assemble ()Lcom/davils/kore/core/validation/Validatable;
 	protected fun assemble ()Lcom/davils/kvant/sync/MirrorSettings;
+	public final fun getHistoryFrom ()J
+	public final fun getMaxKeys ()I
 	public final fun getPageSize ()I
+	public final fun getProgressRequests ()Lkotlinx/coroutines/flow/Flow;
 	public final fun getRevision ()J
 	protected fun getSubject ()Ljava/lang/String;
+	public final fun isIsolated ()Z
 	public final fun isPreviousReturned ()Z
+	public final fun isProgressNotified ()Z
+	public final fun setHistoryFrom (J)V
+	public final fun setIsolated (Z)V
+	public final fun setMaxKeys (I)V
 	public final fun setPageSize (I)V
 	public final fun setPreviousReturned (Z)V
+	public final fun setProgressNotified (Z)V
+	public final fun setProgressRequests (Lkotlinx/coroutines/flow/Flow;)V
 	public final fun setRevision (J)V
+}
+
+public final class com/davils/kvant/sync/MirrorBuilder$Companion {
 }
 
 public abstract interface com/davils/kvant/sync/MirrorEvent {
 }
 
 public final class com/davils/kvant/sync/MirrorEvent$Changed : com/davils/kvant/sync/MirrorEvent {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEvent ()Lcom/davils/kvant/core/watch/WatchEvent;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kvant/sync/MirrorEvent$History : com/davils/kvant/sync/MirrorEvent {
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getEvent ()Lcom/davils/kvant/core/watch/WatchEvent;
 	public fun hashCode ()I
@@ -27,6 +50,13 @@ public final class com/davils/kvant/sync/MirrorEvent$Loaded : com/davils/kvant/s
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/davils/kvant/sync/MirrorEvent$Progress : com/davils/kvant/sync/MirrorEvent {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getRevision ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/davils/kvant/sync/MirrorEvent$Synced : com/davils/kvant/sync/MirrorEvent {
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getRevision ()J
@@ -35,9 +65,14 @@ public final class com/davils/kvant/sync/MirrorEvent$Synced : com/davils/kvant/s
 }
 
 public final class com/davils/kvant/sync/MirrorSettings : com/davils/kore/core/validation/Validatable {
+	public final fun getHistoryFrom ()J
+	public final fun getMaxKeys ()I
 	public final fun getPageSize ()I
+	public final fun getProgressRequests ()Lkotlinx/coroutines/flow/Flow;
 	public final fun getRevision ()J
+	public final fun isIsolated ()Z
 	public final fun isPreviousReturned ()Z
+	public final fun isProgressNotified ()Z
 	public fun toString ()Ljava/lang/String;
 	public fun validate (Lcom/davils/kore/core/validation/ValidationScope;)V
 }
