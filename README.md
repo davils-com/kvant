@@ -152,14 +152,22 @@ under it with `isHeld(mutex)` or with `mutex.revision` as a fencing token.
 ## A copy of etcd
 
 ```kotlin
-client.mirror("/config/".encodeToByteString()).collect { event ->
+client.mirror("/config/".encodeToByteString()) {
+    isIsolated = true
+    isProgressNotified = true
+    historyFrom = lastSeenRevision
+}.collect { event ->
     when (event) {
         is MirrorEvent.Loaded -> store(event.kv)
+        is MirrorEvent.History -> remember(event.event)
         is MirrorEvent.Synced -> ready(event.revision)
         is MirrorEvent.Changed -> apply(event.event)
+        is MirrorEvent.Progress -> bookmark(event.revision)
     }
 }
 ```
+
+A snapshot of more than `maxKeys` keys, one million by default, fails the mirror instead of being truncated.
 
 ## Tests
 
