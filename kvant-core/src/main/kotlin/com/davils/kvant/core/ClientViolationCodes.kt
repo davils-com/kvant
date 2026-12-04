@@ -130,4 +130,12 @@ public object ClientViolationCodes {
      * @since 1.0.0
      */
     public val TOO_MANY_CALLS: ViolationCode = ViolationCode("kvant.too-many-calls")
+
+    /**
+     * A snapshot that holds more keys than its bound, such as the bound of a mirror; its value is
+     * `kvant.too-many-keys`.
+     *
+     * @since 1.2.0
+     */
+    public val TOO_MANY_KEYS: ViolationCode = ViolationCode("kvant.too-many-keys")
 }

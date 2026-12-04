@@ -11,6 +11,7 @@ public final class com/davils/kvant/core/ClientViolationCodes {
 	public final fun getNOT_SUPPORTED-J_S2PC0 ()Ljava/lang/String;
 	public final fun getREQUEST_TOO_LARGE-J_S2PC0 ()Ljava/lang/String;
 	public final fun getTOO_MANY_CALLS-J_S2PC0 ()Ljava/lang/String;
+	public final fun getTOO_MANY_KEYS-J_S2PC0 ()Ljava/lang/String;
 	public final fun getTOO_MANY_WATCHES-J_S2PC0 ()Ljava/lang/String;
 	public final fun getTRANSACTION_TOO_LARGE-J_S2PC0 ()Ljava/lang/String;
 	public final fun getVERSION_TOO_OLD-J_S2PC0 ()Ljava/lang/String;
