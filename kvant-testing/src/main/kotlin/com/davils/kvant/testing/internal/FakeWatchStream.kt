@@ -30,6 +30,9 @@ import com.davils.kvant.core.protocol.schema.WatchResponseMessage
 import io.grpc.Metadata
 import io.grpc.ServerCall
 import io.grpc.Status
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
+import kotlin.time.TimeSource
 
 private const val PROGRESS_ID: Long = -1L
 private const val NO_PUT: Long = 0L
@@ -46,6 +49,7 @@ internal class FakeWatchStream(
     private val lock: Guard = guard()
     private val watchers: MutableMap<Long, FakeWatcher> = mutableMapOf()
     private var isOpen: Boolean = true
+    private val delayed: ArrayDeque<Pair<TimeSource.Monotonic.ValueTimeMark, Message>> = ArrayDeque()
 
     fun received(request: Message) {
         request.child(WatchRequestMessage.CREATE_REQUEST)?.let(::created)
@@ -158,8 +162,29 @@ internal class FakeWatchStream(
 
     private fun sent(response: Message) {
         if (isFrozen()) return
+        val delay = state.watchDelay
+        val isDelayed = lock.locked {
+            val isDelayed = delay.isPositive() || delayed.isNotEmpty()
+            if (isDelayed) delayed.addLast(TimeSource.Monotonic.markNow() + delay to response)
+            if (!isDelayed && isOpen) call.sendMessage(response)
+            isDelayed
+        }
+        if (!isDelayed) return
+        val later = CompletableFuture.delayedExecutor(delay.inWholeNanoseconds, TimeUnit.NANOSECONDS, Runnable::run)
+        later.execute(::due)
+    }
+
+    private fun isDue(): Boolean {
+        val next = delayed.firstOrNull() ?: return false
+        return next.first.hasPassedNow()
+    }
+
+    private fun due() {
         lock.locked {
-            if (isOpen) call.sendMessage(response)
+            while (isDue()) {
+                val (_, response) = delayed.removeFirst()
+                if (isOpen) call.sendMessage(response)
+            }
         }
     }
 }

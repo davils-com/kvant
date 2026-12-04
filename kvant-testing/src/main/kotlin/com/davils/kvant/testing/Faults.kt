@@ -28,6 +28,7 @@ import com.davils.kvant.testing.internal.FaultPlan
 import com.davils.kvant.testing.internal.PlannedFailure
 import io.grpc.Metadata
 import io.grpc.Status
+import kotlin.time.Duration
 
 /**
  * The faults a [TestEtcd] injects, so tests can prove how a client copes with a failing cluster.
@@ -103,6 +104,35 @@ public class Faults internal constructor(private val state: FakeState, private v
      */
     public fun replayEarlier() {
         state.replayOffset = 1L
+    }
+
+    /**
+     * Compacts the history up to [revision], as the automatic compaction of etcd does, without a call of a client: a
+     * read or a watch at an older revision fails with [com.davils.kvant.core.failure.EtcdFailure.Compacted]. Watches
+     * that are already open are not affected.
+     *
+     * @param revision the oldest revision to keep, from 1 to the current revision.
+     * @throws IllegalArgumentException if the revision is not positive or lies past the current revision.
+     * @since 1.2.0
+     */
+    public fun compact(revision: Long) {
+        state.locked {
+            require(revision in 1L..state.store.revision) { "A compaction must lie in 1..the current revision" }
+            state.store.compact(revision)
+        }
+    }
+
+    /**
+     * Delays every message that a watch stream sends, in order, by [duration], as a member whose watches lag behind
+     * its writes; messages keep their order on each stream and a notification of progress never overtakes a change.
+     *
+     * @param duration the delay of each message, or [Duration.ZERO] to send the messages planned from now on at once.
+     * @throws IllegalArgumentException if the duration is negative.
+     * @since 1.2.0
+     */
+    public fun delayWatch(duration: Duration) {
+        require(!duration.isNegative()) { "A delay of watches must not be negative" }
+        state.watchDelay = duration
     }
 
     /**

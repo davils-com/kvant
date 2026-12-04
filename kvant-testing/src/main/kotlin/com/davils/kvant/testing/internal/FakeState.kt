@@ -25,6 +25,7 @@ import com.davils.kvant.core.protocol.Message
 import io.grpc.ServerCall
 import kotlinx.io.bytestring.ByteString
 import java.util.concurrent.CopyOnWriteArraySet
+import kotlin.time.Duration
 import kotlin.time.TimeSource
 
 internal class FakeState(val version: String, time: TimeSource, memberCount: Int) {
@@ -42,6 +43,9 @@ internal class FakeState(val version: String, time: TimeSource, memberCount: Int
 
     @Volatile
     var replayOffset: Long = 0L
+
+    @Volatile
+    var watchDelay: Duration = Duration.ZERO
     val members: MutableList<FakeMember> = MutableList(memberCount) { index -> memberAt(index) }
     val alarms: MutableList<Pair<Long, Long>> = mutableListOf()
 

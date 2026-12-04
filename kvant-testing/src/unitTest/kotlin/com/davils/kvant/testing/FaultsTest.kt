@@ -34,9 +34,11 @@ import com.davils.kvant.testing.fixture.text
 import com.davils.kvant.testing.fixture.valueOf
 import com.davils.kvant.testing.fixture.withEtcd
 import com.davils.kvant.testing.fixture.write
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.comparables.shouldBeGreaterThanOrEqualTo
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -47,8 +49,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 private const val KEY: String = "/fault"
 private val RANGE: String = KvService.RANGE.fullName
@@ -56,6 +60,7 @@ private val PUT: String = KvService.PUT.fullName
 private val WATCH: String = WatchService.WATCH.fullName
 private val KEEP_ALIVE: String = LeaseService.LEASE_KEEP_ALIVE.fullName
 private val SETTLE = 300.milliseconds
+private val LAG = 400.milliseconds
 private val QUIET = 500.milliseconds
 private val LEASE_TTL = 30.seconds
 
@@ -200,6 +205,81 @@ class FaultsTest : FunSpec({
                 val response = responses.first()
                 val events = response.events
                 events.map { event -> event.kv.value.text } shouldContainExactly listOf("2")
+            }
+        }
+    }
+
+    context("a compaction") {
+        test("fails reads and watches before it and keeps the revision it names") {
+            withEtcd { etcd, client ->
+                val first = client.write(KEY to "1")
+                val second = client.write(KEY to "2")
+                etcd.faults.compact(second)
+                val watched = failureOf { client.watcher.watch(KEY.bytes) { startRevision = first }.first() }
+                watched shouldBe EtcdFailure.Compacted(second)
+                val kept = client.watcher.watch(KEY.bytes) { startRevision = second }
+                val events = kept.first().events
+                events.map { event -> event.kv.value.text } shouldContainExactly listOf("2")
+            }
+        }
+
+        test("refuses a revision that is not positive or lies past the current one") {
+            withEtcd { etcd, _ ->
+                shouldThrow<IllegalArgumentException> { etcd.faults.compact(0L) }
+                shouldThrow<IllegalArgumentException> { etcd.faults.compact(etcd.revision + 1) }
+                etcd.faults.compact(etcd.revision)
+            }
+        }
+    }
+
+    context("a delayed watch") {
+        test("gets every message after the delay and in order") {
+            withEtcd { etcd, client ->
+                val start = client.write(KEY to "1")
+                client.write(KEY to "2")
+                etcd.faults.delayWatch(LAG)
+                val began = TimeSource.Monotonic.markNow()
+                val responses = client.watcher.watch(KEY.bytes) { startRevision = start }
+                val events = responses.first().events
+                began.elapsedNow() shouldBeGreaterThanOrEqualTo LAG
+                events.map { event -> event.kv.value.text } shouldContainExactly listOf("1", "2")
+            }
+        }
+
+        test("keeps the order of messages queued before the delay ends") {
+            withEtcd { etcd, client ->
+                val start = client.write(KEY to "1")
+                etcd.faults.delayWatch(LAG)
+                val watched = async(start = CoroutineStart.UNDISPATCHED) {
+                    val responses = client.watcher.watch(KEY.bytes) { startRevision = start }
+                    responses.take(2).toList()
+                }
+                delay(SETTLE)
+                etcd.faults.delayWatch(Duration.ZERO)
+                client.write(KEY to "2")
+                val events = watched.await().map { response -> response.events.single() }
+                events.map { event -> event.kv.value.text } shouldContainExactly listOf("1", "2")
+            }
+        }
+
+        test("drops the messages it still delays when its stream breaks, and the client resumes the watch") {
+            withEtcd { etcd, client ->
+                val start = client.write(KEY to "1")
+                etcd.faults.delayWatch(LAG)
+                val watched = async(start = CoroutineStart.UNDISPATCHED) {
+                    val responses = client.watcher.watch(KEY.bytes) { startRevision = start }
+                    responses.first()
+                }
+                delay(SETTLE)
+                etcd.faults.breakStreams()
+                val events = watched.await().events
+                events.map { event -> event.kv.value.text } shouldContainExactly listOf("1")
+            }
+        }
+
+        test("refuses a negative delay") {
+            withEtcd { etcd, _ ->
+                shouldThrow<IllegalArgumentException> { etcd.faults.delayWatch((-1).milliseconds) }
             }
         }
     }

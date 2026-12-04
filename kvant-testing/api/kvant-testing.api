@@ -1,8 +1,10 @@
 public final class com/davils/kvant/testing/Faults {
 	public final fun breakStreams ()V
 	public final fun clear ()V
+	public final fun compact (J)V
 	public final fun corrupt (Ljava/lang/String;I)V
 	public static synthetic fun corrupt$default (Lcom/davils/kvant/testing/Faults;Ljava/lang/String;IILjava/lang/Object;)V
+	public final fun delayWatch-LRDsOJo (J)V
 	public final fun electLeader ()V
 	public final fun expireTokens ()V
 	public final fun fail (Lcom/davils/kvant/core/failure/ServerError;ILjava/lang/String;)V
