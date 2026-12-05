@@ -23,6 +23,7 @@ import com.davils.kontinuity.circuitbreaker.CircuitBreakerConfig
 import com.davils.kontinuity.circuitbreaker.CircuitBreakerConfigBuilder
 import com.davils.kontinuity.circuitbreaker.circuitBreakerConfig
 import com.davils.kontinuity.core.backoff.exponential
+import com.davils.kontinuity.core.backoff.fixed
 import com.davils.kontinuity.core.backoff.jittered
 import com.davils.kontinuity.core.backoff.proportional
 import com.davils.kontinuity.retry.RetryConfig
@@ -36,6 +37,11 @@ import kotlin.time.Duration.Companion.seconds
 private const val DEFAULT_ATTEMPTS: Int = 5
 private val FIRST_DELAY: Duration = 50.milliseconds
 private val LONGEST_DELAY: Duration = 2.seconds
+private val OPEN_WAIT: Duration = 5.seconds
+
+private val DEFAULT_CIRCUIT_BREAKER: CircuitBreakerConfig = circuitBreakerConfig {
+    waitInOpenState = fixed(OPEN_WAIT)
+}
 
 /**
  * The builder of a [Resilience], used by `resilience { }` of a client.
@@ -54,11 +60,14 @@ public class ResilienceBuilder internal constructor() {
     public var retry: RetryConfig = DEFAULT_RETRY
 
     /**
-     * See [Resilience.circuitBreaker]; the defaults of Kontinuity unless it is set.
+     * See [Resilience.circuitBreaker]; unless it is set, the defaults of Kontinuity except that a breaker stays open
+     * for 5 seconds instead of a minute. A refusal that every member answers while etcd elects a leader, such as
+     * `etcdserver: no leader`, is retried but never counted against the breaker of a member, so an election does not
+     * open the breakers of every member at once.
      *
      * @since 1.0.0
      */
-    public var circuitBreaker: CircuitBreakerConfig? = CircuitBreakerConfig.Default
+    public var circuitBreaker: CircuitBreakerConfig? = DEFAULT_CIRCUIT_BREAKER
 
     /**
      * See [Resilience.bulkhead]; `null` unless it is set.
@@ -79,14 +88,14 @@ public class ResilienceBuilder internal constructor() {
     }
 
     /**
-     * Configures the circuit breaker of every member, starting from the defaults of Kontinuity.
+     * Configures the circuit breaker of every member, starting from the defaults of [circuitBreaker].
      *
      * @param block configures the circuit breaker.
      * @throws com.davils.kore.core.validation.report.ValidationException if the circuit breaker is not valid.
      * @since 1.0.0
      */
     public fun circuitBreaker(block: CircuitBreakerConfigBuilder.() -> Unit) {
-        circuitBreaker = circuitBreakerConfig(configure = block)
+        circuitBreaker = circuitBreakerConfig(base = DEFAULT_CIRCUIT_BREAKER, configure = block)
     }
 
     /**

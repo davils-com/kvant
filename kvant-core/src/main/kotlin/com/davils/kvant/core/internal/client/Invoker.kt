@@ -256,7 +256,7 @@ internal class Invoker(private val parts: InvokerParts) {
         val code = StatusCode.of(failure.status.code.value())
         val isUnserved = verdict.isRetryable && !verdict.isTokenStale
         val isMemberFault = isUnserved || verdict.failure is EtcdFailure.Transport
-        attempt.settled(isMemberFault, failure)
+        settled(attempt = attempt, isFault = isMemberFault, failure = failure)
         val method = call.rpc.fullName
         if (verdict.isRetryable) {
             parts.reporter.publish {
@@ -267,6 +267,11 @@ internal class Invoker(private val parts: InvokerParts) {
             parts.reporter.publish { ClientEvent.OutcomeUnknown(parts.reporter.client, method, code) }
         }
         return verdict.thrown(failure)
+    }
+
+    private fun settled(attempt: Attempt, isFault: Boolean, failure: StatusException) {
+        if (isElecting(failure.status)) return attempt.released()
+        attempt.settled(isFault, failure)
     }
 
     private suspend fun tokenFor(attempt: Attempt): String? {

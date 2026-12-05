@@ -37,9 +37,17 @@ private val LOST_IN_FLIGHT: Set<ServerError> = setOf(
     ServerError.DEADLINE_EXCEEDED,
 )
 
+private val ELECTIONS: Set<ServerError> = setOf(
+    ServerError.NO_LEADER,
+    ServerError.LEADER_CHANGED,
+    ServerError.TIMEOUT_DUE_TO_LEADER_FAIL,
+)
+
 private val READ_TRANSPORT_RETRIES: Set<StatusCode> = setOf(StatusCode.UNAVAILABLE, StatusCode.UNKNOWN)
 
 internal fun isStaleToken(error: ServerError): Boolean = error in AUTH_ERRORS
+
+internal fun isElecting(status: Status): Boolean = ServerError.of(status.description.orEmpty()) in ELECTIONS
 
 internal fun isFinal(failure: EtcdFailure): Boolean {
     val error = (failure as? EtcdFailure.Server)?.error ?: return false

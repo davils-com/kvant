@@ -20,6 +20,7 @@ package com.davils.kvant.core
 
 import com.davils.kollect.core.meterRegistry
 import com.davils.konfetti.testing.testEventBus
+import com.davils.kontinuity.core.backoff.fixed
 import com.davils.kore.core.annotation.DavilsInternal
 import com.davils.kvant.core.config.ResilienceBuilder
 import com.davils.kvant.core.endpoint.DnsSrvBuilder
@@ -45,6 +46,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
+import kotlin.time.Duration.Companion.seconds
 
 private val HEADER: ResponseHeader = ResponseHeader(clusterId = 1L, memberId = 1L, revision = 1L, raftTerm = 1L)
 private val OTHER_HEADER: ResponseHeader = ResponseHeader(clusterId = 1L, memberId = 1L, revision = 2L, raftTerm = 1L)
@@ -127,6 +129,15 @@ class DetailsTest : FunSpec({
             resilience.build().toString() shouldContain "circuitBreaker=none, bulkhead=none"
             resilience.bulkhead { }
             resilience.build().toString() shouldContain "bulkhead=Bulkhead"
+        }
+
+        test("of the resilience keeps a breaker open for seconds, also when only part of it is described") {
+            val resilience = ResilienceBuilder()
+            resilience.circuitBreaker?.waitInOpenState shouldBe fixed(5.seconds)
+            resilience.circuitBreaker { minimumNumberOfCalls = 10 }
+            val described = resilience.circuitBreaker
+            described?.waitInOpenState shouldBe fixed(5.seconds)
+            described?.minimumNumberOfCalls shouldBe 10
         }
 
         test("of a DNS SRV lookup shows a missing refresh and plaintext") {

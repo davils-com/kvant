@@ -44,6 +44,8 @@ private val PUT: String = KvService.PUT.fullName
 @OptIn(DavilsInternal::class)
 private val RANGE: String = KvService.RANGE.fullName
 
+private const val ELECTION_REFUSALS: Int = 4
+
 class ResilienceTest : FunSpec({
     context("a read") {
         test("is retried when the transport fails") {
@@ -149,6 +151,53 @@ class ResilienceTest : FunSpec({
                 (failure.failure as EtcdFailure.Server).error shouldBe ServerError.NO_LEADER
                 etcd.faults.electLeader()
                 client.kv.get("/l".bytes).count shouldBe 0L
+            }
+        }
+
+        test("that lost their leader serve again as soon as one is elected, without an open breaker") {
+            withEtcd(configure = {
+                timeouts { call = 1.seconds }
+                resilience {
+                    retry { maxAttempts = 1 }
+                    circuitBreaker { minimumNumberOfCalls = 2 }
+                }
+            }) { etcd, client ->
+                etcd.faults.loseLeader()
+                repeat(ELECTION_REFUSALS) {
+                    val failure = shouldThrow<EtcdException> { client.kv.get("/e".bytes) }
+                    (failure.failure as EtcdFailure.Server).error shouldBe ServerError.NO_LEADER
+                }
+                etcd.faults.electLeader()
+                client.kv.get("/e".bytes).count shouldBe 0L
+            }
+        }
+
+        test("that change their leader or time out on it are never counted against a member") {
+            withEtcd(configure = {
+                timeouts { call = 1.seconds }
+                resilience {
+                    retry { maxAttempts = 1 }
+                    circuitBreaker { minimumNumberOfCalls = 2 }
+                }
+            }) { etcd, client ->
+                etcd.faults.fail(ServerError.LEADER_CHANGED, times = 2, method = RANGE)
+                etcd.faults.fail(ServerError.TIMEOUT_DUE_TO_LEADER_FAIL, times = 2, method = RANGE)
+                repeat(ELECTION_REFUSALS) { shouldThrow<EtcdException> { client.kv.get("/e".bytes) } }
+                client.kv.get("/e".bytes).count shouldBe 0L
+            }
+        }
+
+        test("that fail on their transport are still skipped by their open breaker") {
+            withEtcd(configure = {
+                timeouts { call = 1.seconds }
+                resilience {
+                    retry { maxAttempts = 1 }
+                    circuitBreaker { minimumNumberOfCalls = 2 }
+                }
+            }) { etcd, client ->
+                etcd.faults.failTransport(StatusCode.UNAVAILABLE, times = 2, method = RANGE)
+                repeat(2) { shouldThrow<EtcdException> { client.kv.get("/e".bytes) } }
+                shouldThrow<EtcdException> { client.kv.get("/e".bytes) }.failure shouldBe EtcdFailure.Unreachable
             }
         }
 
