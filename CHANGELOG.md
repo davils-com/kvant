@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.2.1 - 2026-12-05
+
+### Fixed
+
+- **An election no longer locks the client out of etcd.** While etcd elects a leader, every member refuses calls with
+  `etcdserver: no leader`; the client counted each refusal against the circuit breaker of the member that sent it, so
+  an election opened the breakers of every member at once and kept etcd out of reach for the minute the breakers stay
+  open, long after the new leader was elected. Refusals that say nothing about one member (`NO_LEADER`,
+  `LEADER_CHANGED` and `TIMEOUT_DUE_TO_LEADER_FAIL`) are still retried but no longer counted against its breaker.
+
+### Changed
+
+- **A breaker stays open for 5 seconds.** The circuit breaker of a member keeps the defaults of Kontinuity except that
+  it stays open for 5 seconds instead of a minute, and `resilience { circuitBreaker { } }` starts from that default
+  instead of the defaults of Kontinuity. Set `waitInOpenState` to keep a member out for longer.
+
 ## 1.2.0 - 2026-12-04
 
 ### Added
