@@ -258,18 +258,16 @@ internal class FakeKv(private val state: FakeState) {
     }
 
     private fun within(version: Version, request: Message): Boolean {
-        val mod = RangeRequestMessage.MIN_MOD_REVISION to RangeRequestMessage.MAX_MOD_REVISION
-        val create = RangeRequestMessage.MIN_CREATE_REVISION to RangeRequestMessage.MAX_CREATE_REVISION
         val isModWithin = bounded(
             value = version.modRevision,
-            minimum = request.long(mod.first),
-            maximum = request.long(mod.second),
+            minimum = request.long(RangeRequestMessage.MIN_MOD_REVISION),
+            maximum = request.long(RangeRequestMessage.MAX_MOD_REVISION),
         )
         return isModWithin &&
             bounded(
                 value = version.createRevision,
-                minimum = request.long(create.first),
-                maximum = request.long(create.second),
+                minimum = request.long(RangeRequestMessage.MIN_CREATE_REVISION),
+                maximum = request.long(RangeRequestMessage.MAX_CREATE_REVISION),
             )
     }
 

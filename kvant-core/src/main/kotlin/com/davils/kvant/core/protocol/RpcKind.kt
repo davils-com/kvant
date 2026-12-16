@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-@file:OptIn(DavilsInternal::class)
-
 package com.davils.kvant.core.protocol
 
 import com.davils.kore.core.annotation.DavilsInternal

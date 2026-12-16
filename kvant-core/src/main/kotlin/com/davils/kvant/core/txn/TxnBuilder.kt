@@ -43,7 +43,7 @@ import com.davils.kvant.core.internal.request.TxnSpec
  * @since 1.0.0
  */
 @DavilsDsl
-public class TxnBuilder internal constructor(private val depth: Int = 1) {
+public class TxnBuilder internal constructor(depth: Int = 1) {
     private val conditions = ConditionsBuilder()
     private val success = OperationsBuilder(depth)
     private val failure = OperationsBuilder(depth)

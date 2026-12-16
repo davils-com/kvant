@@ -100,7 +100,7 @@ public class MirrorSettings internal constructor(builder: MirrorBuilder) : Valid
             fail(::maxKeys, "must lie in 1..${MirrorBuilder.MAX_KEYS}", ClientViolationCodes.INVALID_LIMIT)
         }
         if (historyFrom < 0L) fail(::historyFrom, "must not be negative", ClientViolationCodes.INVALID_LIMIT)
-        val isHistoryPastRevision = revision > 0L && historyFrom > revision
+        val isHistoryPastRevision = revision in 1L..<historyFrom
         if (isHistoryPastRevision) {
             fail(::historyFrom, "must not lie past the revision", ClientViolationCodes.INVALID_LIMIT)
         }

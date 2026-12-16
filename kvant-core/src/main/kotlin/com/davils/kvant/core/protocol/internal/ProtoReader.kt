@@ -50,7 +50,7 @@ internal class ProtoReader(
     fun next() {
         val tag = varint()
         val number = tag ushr TAG_SHIFT
-        if (number <= 0L || number > MAXIMUM_FIELD_NUMBER) throw MalformedMessageException("a field number is invalid")
+        if (number !in 1L..MAXIMUM_FIELD_NUMBER) throw MalformedMessageException("a field number is invalid")
         field = number.toInt()
         wireType = (tag and WIRE_MASK).toInt()
     }

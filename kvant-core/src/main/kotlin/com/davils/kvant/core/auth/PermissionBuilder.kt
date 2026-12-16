@@ -21,7 +21,7 @@ import com.davils.kvant.core.internal.request.RangeEnd
 import kotlinx.io.bytestring.ByteString
 
 /**
- * The keys a permission covers, used by [Auth.grantPermission] and [Auth.revokePermission].
+ * The keys a permission covers, used by [Roles.grantPermission] and [Roles.revokePermission].
  *
  * By default a permission covers the single key. A builder is not thread-safe and is used only inside its block.
  *

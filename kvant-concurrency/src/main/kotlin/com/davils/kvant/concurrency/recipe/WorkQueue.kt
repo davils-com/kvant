@@ -67,7 +67,7 @@ public class WorkQueue internal constructor(private val namespace: Namespace, pr
     override fun toString(): String = "WorkQueue(prefix=<${prefix.length} chars>)"
 
     private suspend fun tried(): ByteString? {
-        val (first, revision) = namespace.oldest(items)
+        val [first, revision] = namespace.oldest(items)
         if (first == null) {
             namespace.awaitPut(items, revision + 1)
             return null

@@ -48,7 +48,7 @@ internal class StmAttempt(private val namespace: Namespace, private val isolatio
         val deleted = writes.filterValues { write -> write.value == null }.keys
         val result = namespace.kv.txn {
             whenever {
-                if (isolation.isReadChecked) reads.forEach { (key, read) -> modRevision(key) eq read.modRevision }
+                if (isolation.isReadChecked) reads.forEach { [key, read] -> modRevision(key) eq read.modRevision }
                 if (isolation.isWriteChecked && snapshot > 0L) {
                     writes.keys.forEach { key ->
                         modRevision(
@@ -59,7 +59,7 @@ internal class StmAttempt(private val namespace: Namespace, private val isolatio
             }
             then {
                 deleted.forEach { key -> delete(key) }
-                writes.forEach { (key, write) ->
+                writes.forEach { [key, write] ->
                     write.value?.let { value ->
                         put(
                             key = key,

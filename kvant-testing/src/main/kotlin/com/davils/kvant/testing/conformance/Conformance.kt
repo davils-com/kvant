@@ -23,5 +23,12 @@ package com.davils.kvant.testing.conformance
  * @return the cases, in the order in which they are best run.
  * @since 1.0.0
  */
-public fun conformanceCases(): List<ConformanceCase> =
-    KV_CASES + TXN_CASES + WATCH_CASES + MIRROR_CASES + LEASE_CASES + CLUSTER_CASES + AUTH_CASES
+public fun conformanceCases(): List<ConformanceCase> = buildList {
+    addAll(KV_CASES)
+    addAll(TXN_CASES)
+    addAll(WATCH_CASES)
+    addAll(MIRROR_CASES)
+    addAll(LEASE_CASES)
+    addAll(CLUSTER_CASES)
+    addAll(AUTH_CASES)
+}

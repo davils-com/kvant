@@ -38,7 +38,7 @@ internal fun parseSrv(text: String): SrvRecord? {
     val last = parts.last()
     val target = last.lowercase().removeSuffix(".")
     val isValid = numbers.size == FIELDS - 1 && isHostName(target)
-    return numbers.takeIf { isValid }?.let { (priority, weight, port) ->
+    return numbers.takeIf { isValid }?.let { [priority, weight, port] ->
         SrvRecord(
             priority = priority,
             weight = weight,

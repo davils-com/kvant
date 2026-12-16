@@ -54,15 +54,15 @@ internal class FakeServer(
     fun services(): List<ServerServiceDefinition> {
         val handlers = mutableMapOf<Rpc, ServerCallHandler<Message, Message>>()
         unaryKv(handlers)
-        admin.unary().forEach { (rpc, handle) -> handlers[rpc] = UnaryHandler(rpc, handle) }
+        admin.unary().forEach { [rpc, handle] -> handlers[rpc] = UnaryHandler(rpc, handle) }
         handlers[MaintenanceService.SNAPSHOT] = UnaryHandler(
             MaintenanceService.SNAPSHOT,
         ) { _, caller -> admin.snapshot(caller) }
         handlers[WatchService.WATCH] = WatchHandler()
         handlers[LeaseService.LEASE_KEEP_ALIVE] = KeepAliveHandler()
-        return handlers.entries.groupBy { (rpc, _) -> rpc.service }.map { (service, entries) ->
+        return handlers.entries.groupBy { [rpc, _] -> rpc.service }.map { [service, entries] ->
             val builder = ServerServiceDefinition.builder(service)
-            entries.forEach { (rpc, handler) -> builder.addMethod(descriptorOf(rpc), handler) }
+            entries.forEach { [rpc, handler] -> builder.addMethod(descriptorOf(rpc), handler) }
             builder.build()
         }
     }

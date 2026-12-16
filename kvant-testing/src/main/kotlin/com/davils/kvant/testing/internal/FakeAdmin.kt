@@ -169,7 +169,7 @@ internal class FakeAdmin(private val state: FakeState, private val member: FakeM
     private fun added(request: Message, caller: Caller): Message {
         state.auth.checkAdmin(caller)
         val added = FakeMember(
-            id = state.members.map(FakeMember::id).max() + 1,
+            id = state.members.maxOf(FakeMember::id) + 1,
             name = "",
             peerUrls = request.strings(MemberAddRequestMessage.PEER_URLS),
             clientUrls = emptyList(),
@@ -232,7 +232,7 @@ internal class FakeAdmin(private val state: FakeState, private val member: FakeM
         set(StatusResponseMessage.RAFT_INDEX, state.store.revision)
         set(StatusResponseMessage.RAFT_TERM, 1L)
         set(StatusResponseMessage.RAFT_APPLIED_INDEX, state.store.revision)
-        addStrings(StatusResponseMessage.ERRORS, state.alarms.map { (_, type) -> "alarm:$type" })
+        addStrings(StatusResponseMessage.ERRORS, state.alarms.map { [_, type] -> "alarm:$type" })
     }
 
     private fun alarmed(request: Message): Message {
@@ -245,7 +245,7 @@ internal class FakeAdmin(private val state: FakeState, private val member: FakeM
             set(AlarmResponseMessage.HEADER, state.header(member.id))
             addMessages(
                 AlarmResponseMessage.ALARMS,
-                affected.map { (id, type) ->
+                affected.map { [id, type] ->
                     message(AlarmMemberMessage) {
                         set(AlarmMemberMessage.MEMBER_ID, id)
                         set(AlarmMemberMessage.ALARM, type)

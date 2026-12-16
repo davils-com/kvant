@@ -16,6 +16,8 @@
 
 package com.davils.kvant.core.endpoint
 
+private const val SCHEME_SEPARATOR: String = "://"
+
 /**
  * How kvant talks to an [Endpoint].
  *
@@ -29,12 +31,12 @@ public enum class EndpointScheme(public val prefix: String, public val isSecure:
      *
      * @since 1.0.0
      */
-    HTTPS(prefix = "https://", isSecure = true),
+    HTTPS(prefix = "https$SCHEME_SEPARATOR", isSecure = true),
 
     /**
      * HTTP/2 in plaintext, accepted only when the configuration allows it explicitly and never with credentials.
      *
      * @since 1.0.0
      */
-    HTTP(prefix = "http://", isSecure = false),
+    HTTP(prefix = "http$SCHEME_SEPARATOR", isSecure = false),
 }

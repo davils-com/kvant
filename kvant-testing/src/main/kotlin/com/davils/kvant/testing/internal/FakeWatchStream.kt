@@ -70,8 +70,7 @@ internal class FakeWatchStream(
     }
 
     private fun created(create: Message) {
-        val requested = create.long(WatchCreateRequestMessage.WATCH_ID)
-        val id = requested
+        val id = create.long(WatchCreateRequestMessage.WATCH_ID)
         val filters = create.longs(WatchCreateRequestMessage.FILTERS)
         val watcher = FakeWatcher(
             id = id,
@@ -90,7 +89,7 @@ internal class FakeWatchStream(
         val compacted = state.store.compactRevision
         val refused = refusalOf(watcher)
         if (refused != null) return sent(refusedCreation(refused))
-        if (start in 1L until compacted) return sent(canceled(id, compacted, reason = ""))
+        if (start in 1L until compacted) return sent(canceled(id, compacted))
         lock.locked { watchers[id] = watcher }
         sent(
             message(WatchResponseMessage) {
@@ -125,12 +124,12 @@ internal class FakeWatchStream(
         }
     }
 
-    private fun canceled(id: Long, compacted: Long, reason: String): Message = message(WatchResponseMessage) {
+    private fun canceled(id: Long, compacted: Long): Message = message(WatchResponseMessage) {
         set(WatchResponseMessage.HEADER, state.header(memberId))
         set(WatchResponseMessage.WATCH_ID, id)
         set(WatchResponseMessage.CANCELED, true)
         set(WatchResponseMessage.COMPACT_REVISION, compacted)
-        set(WatchResponseMessage.CANCEL_REASON, reason)
+        set(WatchResponseMessage.CANCEL_REASON, "")
     }
 
     private fun refusedCreation(reason: String): Message = message(WatchResponseMessage) {
@@ -182,7 +181,7 @@ internal class FakeWatchStream(
     private fun due() {
         lock.locked {
             while (isDue()) {
-                val (_, response) = delayed.removeFirst()
+                val [_, response] = delayed.removeFirst()
                 if (isOpen) call.sendMessage(response)
             }
         }

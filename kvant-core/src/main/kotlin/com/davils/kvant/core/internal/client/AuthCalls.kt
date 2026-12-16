@@ -32,7 +32,6 @@ import com.davils.kvant.core.internal.request.KeySpace
 import com.davils.kvant.core.internal.request.checkKey
 import com.davils.kvant.core.protocol.Message
 import com.davils.kvant.core.protocol.Rpc
-import com.davils.kvant.core.protocol.message
 import com.davils.kvant.core.protocol.schema.PermissionMessage
 import kotlinx.io.bytestring.ByteString
 

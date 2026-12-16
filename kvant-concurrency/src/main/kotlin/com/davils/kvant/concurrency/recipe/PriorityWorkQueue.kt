@@ -88,7 +88,7 @@ public class PriorityWorkQueue internal constructor(private val namespace: Names
             return null
         }
         val bucket = key.decodeToString().substringBeforeLast('/') + "/"
-        val (first, _) = namespace.oldest(bucket.encodeToByteString())
+        val [first, _] = namespace.oldest(bucket.encodeToByteString())
         return first?.let { item -> namespace.taken(item) }
     }
 

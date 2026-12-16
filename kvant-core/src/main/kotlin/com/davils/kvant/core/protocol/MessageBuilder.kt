@@ -162,7 +162,7 @@ public class MessageBuilder internal constructor(private val schema: Schema) {
     }
 
     internal fun build(): Message {
-        val frozen = values.mapValues { (_, value) -> frozen(value) }
+        val frozen = values.mapValues { [_, value] -> frozen(value) }
         return Message(schema, frozen.immutableMap())
     }
 

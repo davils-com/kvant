@@ -49,7 +49,7 @@ internal fun interface SrvLookup {
                 } finally {
                     context.close()
                 }
-            } catch (expectedFailure: NamingException) {
+            } catch (_: NamingException) {
                 null
             }
         }

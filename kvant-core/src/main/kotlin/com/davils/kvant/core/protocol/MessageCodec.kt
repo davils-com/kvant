@@ -245,7 +245,7 @@ public class MessageCodec(public val limits: CodecLimits = CodecLimits.DEFAULT) 
         fun values(): Map<Int, Any> {
             val kept = fields.filterValues { value -> value !== Claimed }
             if (kept.isEmpty()) return NO_VALUES
-            val frozen = kept.mapValues { (_, value) -> (value as? Repeated)?.run { items.immutableList() } ?: value }
+            val frozen = kept.mapValues { [_, value] -> (value as? Repeated)?.run { items.immutableList() } ?: value }
             return frozen.immutableMap()
         }
     }
