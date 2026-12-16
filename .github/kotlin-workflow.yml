@@ -20,9 +20,12 @@ version: 1
 gradle:
   args: ["--stacktrace"]
 
-# The integration tests start etcd 3.5, 3.6 and 3.7 in Docker through Testcontainers; ubuntu-latest has Docker.
+# The integration tests start etcd 3.5, 3.6 and 3.7 in Docker through Testcontainers, which only ubuntu-latest offers
+# with Linux containers, so they run on the first leg. The legs on Windows and macOS run the unit tests, which cover
+# the client, the coordination and the etcd in memory on the threads, timers and line breaks of those hosts.
 check:
   tasks: [check, integrationTest]
+  secondary-tasks: [unitTest]
   reproducible:
     clean-tasks:
       - ":kvant-core:clean"
@@ -40,22 +43,22 @@ check:
       - "kvant-sync/build/libs/*.jar"
       - "kvant-testing/build/libs/*.jar"
 
-# Kvant runs on the JVM alone and its integration tests need the Docker of ubuntu-latest, so every event checks on
-# Linux only.
+# develop, main and a tag check on Linux, Windows and macOS. kotlin-workflow makes macOS an optional runner on develop
+# and main, which holds nothing up; a tag needs every runner.
 policy:
   push-develop:
     stages: [check, snapshot]
-    os: [ubuntu-latest]
+    os: [ubuntu-latest, windows-latest, macos-latest]
     overrides:
       check:
         reproducible: { enabled: true }
   push-main:
-    os: [ubuntu-latest]
+    os: [ubuntu-latest, windows-latest, macos-latest]
     overrides:
       check:
         reproducible: { enabled: true }
   tag:
-    os: [ubuntu-latest]
+    os: [ubuntu-latest, windows-latest, macos-latest]
 
 security:
   gradle:

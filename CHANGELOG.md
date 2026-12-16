@@ -55,8 +55,9 @@ Knot and krypt.
   itself.
 - **A session ends quietly on every failure of its keepalive** and logs it; before, a failure that was not an
   `EtcdException` escaped into the scope of the session.
-- **The pipeline runs kotlin-workflow 2.1.1** on Linux alone, which removes the trust rule for local builds of Kreate
-  before every CI build.
+- **The pipeline runs kotlin-workflow 2.1.1**, which removes the trust rule for local builds of Kreate before every CI
+  build, and checks on Linux, Windows and macOS: the integration tests against etcd in Docker on Linux, the unit tests
+  on every runner.
 
 ### Migration
 
