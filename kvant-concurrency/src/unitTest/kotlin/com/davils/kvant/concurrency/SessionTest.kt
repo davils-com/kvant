@@ -17,13 +17,19 @@
 package com.davils.kvant.concurrency
 
 import com.davils.kore.core.validation.report.ValidationException
+import com.davils.kore.kheck.LoggerName
+import com.davils.kore.kheck.record.LogValue
 import com.davils.kvant.concurrency.fixture.bytes
 import com.davils.kvant.concurrency.fixture.countOf
 import com.davils.kvant.concurrency.fixture.withEtcd
+import com.davils.kvant.core.failure.EtcdException
+import com.davils.kvant.testing.RecordingLogger
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -99,6 +105,27 @@ class SessionTest : FunSpec({
     test("a coordination failure is shown by its reason") {
         FAILURES.map(Any::toString).forEach { text -> text.isNotEmpty() shouldBe true }
         CoordinationException(CoordinationFailure.NotLeader).message shouldBe "the campaign is not the leader"
+    }
+
+    test("a session logs its opening, the loss of its lease and its closing below kvant.concurrency.session") {
+        val logger = RecordingLogger()
+        withEtcd(configure = { this.logger = logger }) { _, client ->
+            val kept = client.session(this) { ttl = 2.seconds }
+            kept.close()
+            val lost = client.session(this)
+            client.leases.revoke(lost.lease)
+            lost.awaitDone()
+            val records = logger.records.filter { record -> record.logger == LoggerName("kvant.concurrency.session") }
+            records.map { record -> record.message } shouldContainExactly listOf(
+                "A session was opened",
+                "A session was closed and its lease revoked",
+                "A session was opened",
+                "A session ended because the keepalive of its lease failed",
+            )
+            val ended = records.last()
+            ended.fields["lease"] shouldBe LogValue.Text(lost.lease.toString(radix = 16))
+            ended.event.cause.shouldBeInstanceOf<EtcdException>()
+        }
     }
 })
 

@@ -63,6 +63,7 @@ public fun Namespace.mirror(prefix: ByteString, configure: MirrorBuilder.() -> U
                 !follower.isSynced &&
                 !follower.isHistoryStarted
             if (!isHistorySkipped) throw failure
+            MirrorLog(this@mirror).historySkipped(settings.historyFrom, revision)
             live(prefix = prefix, revision = revision, settings = settings, follower = follower)
         }
     }

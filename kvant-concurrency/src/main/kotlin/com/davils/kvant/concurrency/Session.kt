@@ -16,6 +16,7 @@
 
 package com.davils.kvant.concurrency
 
+import com.davils.kvant.concurrency.internal.CoordinationLog
 import com.davils.kvant.core.failure.EtcdException
 import com.davils.kvant.core.namespace.Namespace
 import kotlinx.coroutines.Job
@@ -46,6 +47,7 @@ public class Session internal constructor(
     public val ttl: Duration,
     private val keeper: Job,
     private val closeTimeout: Duration,
+    private val log: CoordinationLog,
 ) {
     private val closed: AtomicBoolean = AtomicBoolean(false)
 
@@ -86,6 +88,7 @@ public class Session internal constructor(
         withContext(NonCancellable) {
             keeper.cancelAndJoin()
             withTimeoutOrNull(closeTimeout) { revoked() }
+            log.sessionClosed(lease)
         }
     }
 
@@ -100,7 +103,7 @@ public class Session internal constructor(
     private suspend fun revoked() {
         try {
             namespace.leases.revoke(lease)
-        } catch (expectedGone: EtcdException) {
+        } catch (_: EtcdException) {
             return
         }
     }

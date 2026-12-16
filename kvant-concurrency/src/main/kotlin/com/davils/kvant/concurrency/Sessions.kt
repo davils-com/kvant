@@ -16,10 +16,13 @@
 
 package com.davils.kvant.concurrency
 
-import com.davils.kvant.core.failure.EtcdException
+import com.davils.kore.core.failure.attempted
+import com.davils.kvant.concurrency.internal.CoordinationLog
 import com.davils.kvant.core.namespace.Namespace
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+
+private const val SESSION: String = "session"
 
 /**
  * Opens a session on this namespace: grants a lease, or takes over the one it is given, and keeps it alive in
@@ -30,7 +33,7 @@ import kotlinx.coroutines.launch
  * @param configure configures the session.
  * @return the open session, which the caller closes.
  * @throws com.davils.kore.core.validation.report.ValidationException if the configuration is invalid.
- * @throws EtcdException if etcd refuses the lease.
+ * @throws com.davils.kvant.core.failure.EtcdException if etcd refuses the lease.
  * @since 1.0.0
  */
 public suspend fun Namespace.session(scope: CoroutineScope, configure: SessionBuilder.() -> Unit = {}): Session {
@@ -38,20 +41,19 @@ public suspend fun Namespace.session(scope: CoroutineScope, configure: SessionBu
     builder.configure()
     val settings = builder.build()
     val lease = settings.lease.takeIf { it != 0L } ?: leases.grant(settings.ttl).id
-    val keeper = scope.launch { keptAlive(lease) }
+    val log = CoordinationLog(this, SESSION)
+    log.sessionOpened(lease, settings.ttl)
+    val keeper = scope.launch { keptAlive(lease, log) }
     return Session(
         namespace = this,
         lease = lease,
         ttl = settings.ttl,
         keeper = keeper,
         closeTimeout = settings.closeTimeout,
+        log = log,
     )
 }
 
-private suspend fun Namespace.keptAlive(lease: Long) {
-    try {
-        leases.keepAlive(lease).collect { }
-    } catch (expectedLoss: EtcdException) {
-        return
-    }
+private suspend fun Namespace.keptAlive(lease: Long, log: CoordinationLog) {
+    attempted { leases.keepAlive(lease).collect { } }.onFailure { lost -> log.sessionEnded(lease, lost) }
 }

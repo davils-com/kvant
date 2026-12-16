@@ -16,6 +16,7 @@
 
 package com.davils.kvant.concurrency
 
+import com.davils.kore.kheck.LoggerName
 import com.davils.kvant.concurrency.election.Leader
 import com.davils.kvant.concurrency.election.election
 import com.davils.kvant.concurrency.fixture.bytes
@@ -24,6 +25,7 @@ import com.davils.kvant.concurrency.fixture.leaderText
 import com.davils.kvant.concurrency.fixture.sessions
 import com.davils.kvant.concurrency.fixture.text
 import com.davils.kvant.concurrency.fixture.withEtcd
+import com.davils.kvant.testing.RecordingLogger
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
@@ -44,7 +46,7 @@ private val SETTLE = 300.milliseconds
 class ElectionTest : FunSpec({
     test("candidates lead one after another and observers follow every change") {
         withEtcd { _, client ->
-            val (first, second) = client.sessions(this, count = 2)
+            val [first, second] = client.sessions(this, count = 2)
             val leading = first.election(ELECTION)
             val waiting = second.election(ELECTION)
             leading.leader() shouldBe null
@@ -74,7 +76,7 @@ class ElectionTest : FunSpec({
 
     test("a candidate that does not lead cannot proclaim") {
         withEtcd { _, client ->
-            val (first, second) = client.sessions(this, count = 2)
+            val [first, second] = client.sessions(this, count = 2)
             val election = first.election(ELECTION)
             shouldThrow<CoordinationException> { election.proclaim("x".bytes) }.failure shouldBe
                 CoordinationFailure.NotLeader
@@ -89,7 +91,7 @@ class ElectionTest : FunSpec({
 
     test("a candidate whose session expired while it waited does not lead") {
         withEtcd { _, client ->
-            val (first, second) = client.sessions(this, count = 2)
+            val [first, second] = client.sessions(this, count = 2)
             first.election(ELECTION).campaign("a".bytes)
             val campaign = async(start = CoroutineStart.UNDISPATCHED) {
                 shouldThrow<CoordinationException> { second.election(ELECTION).campaign("b".bytes) }
@@ -115,7 +117,7 @@ class ElectionTest : FunSpec({
 
     test("a cancelled campaign withdraws the candidate") {
         withEtcd { _, client ->
-            val (first, second) = client.sessions(this, count = 2)
+            val [first, second] = client.sessions(this, count = 2)
             first.election(ELECTION).campaign("a".bytes)
             withTimeoutOrNull(SETTLE) { second.election(ELECTION).campaign("b".bytes) } shouldBe null
             client.countOf(ELECTION) shouldBe 1L
@@ -131,5 +133,21 @@ class ElectionTest : FunSpec({
         leader shouldNotBe Leader(key = "k".bytes, value = "v".bytes, revision = 2L)
         leader.equals("text") shouldBe false
         leader.toString() shouldContain "value=<1 bytes>"
+    }
+
+    test("a candidate logs that it leads and that it resigned below kvant.concurrency.election") {
+        val logger = RecordingLogger()
+        withEtcd(configure = { this.logger = logger }) { _, client ->
+            val session = client.session(this)
+            val election = session.election("/logged")
+            election.campaign("a".bytes)
+            election.resign()
+            val records = logger.records.filter { record -> record.logger == LoggerName("kvant.concurrency.election") }
+            records.map { record -> record.message } shouldContainExactly listOf(
+                "A candidate became the leader of an election",
+                "The leader of an election resigned",
+            )
+            session.close()
+        }
     }
 })

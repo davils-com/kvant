@@ -19,6 +19,7 @@ package com.davils.kvant.concurrency.fixture
 import com.davils.kvant.concurrency.Session
 import com.davils.kvant.concurrency.session
 import com.davils.kvant.core.EtcdClient
+import com.davils.kvant.core.config.ClientConfigurationBuilder
 import com.davils.kvant.testing.TestEtcd
 import com.davils.kvant.testing.testEtcd
 import kotlinx.coroutines.CoroutineScope
@@ -29,10 +30,13 @@ import kotlin.time.Duration.Companion.seconds
 
 private val TEST_TIMEOUT = 30.seconds
 
-suspend fun withEtcd(block: suspend CoroutineScope.(TestEtcd, EtcdClient) -> Unit) {
+suspend fun withEtcd(
+    configure: ClientConfigurationBuilder.() -> Unit = {},
+    block: suspend CoroutineScope.(TestEtcd, EtcdClient) -> Unit,
+) {
     testEtcd().use { etcd ->
         coroutineScope {
-            etcd.client(this).use { client ->
+            etcd.client(this, configure = configure).use { client ->
                 withTimeout(TEST_TIMEOUT) {
                     coroutineScope {
                         block(etcd, client)

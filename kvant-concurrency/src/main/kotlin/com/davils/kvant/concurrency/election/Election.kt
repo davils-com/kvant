@@ -19,6 +19,7 @@ package com.davils.kvant.concurrency.election
 import com.davils.kvant.concurrency.CoordinationException
 import com.davils.kvant.concurrency.CoordinationFailure
 import com.davils.kvant.concurrency.Session
+import com.davils.kvant.concurrency.internal.CoordinationLog
 import com.davils.kvant.concurrency.internal.CreatedKey
 import com.davils.kvant.concurrency.internal.awaitEarlierDeleted
 import com.davils.kvant.concurrency.internal.awaitPut
@@ -37,6 +38,8 @@ import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.withContext
 import kotlinx.io.bytestring.ByteString
 
+private const val ELECTION: String = "election"
+
 /**
  * An election of a leader among every client of etcd, as etcd's own `concurrency.Election` holds it.
  *
@@ -48,6 +51,7 @@ import kotlinx.io.bytestring.ByteString
 public class Election internal constructor(private val session: Session, prefix: String) {
     private val candidates: ByteString = keyOf(prefix, "")
     private val key: ByteString = keyOf(prefix, leaseName(session.lease))
+    private val log: CoordinationLog = CoordinationLog(session.namespace, ELECTION)
 
     @Volatile
     private var lead: CreatedKey? = null
@@ -70,7 +74,7 @@ public class Election internal constructor(private val session: Session, prefix:
      */
     public suspend fun campaign(value: ByteString) {
         val namespace = session.namespace
-        lead = withdrawingOnFailure(withdraw = { namespace.kv.delete(key) }) {
+        val won = withdrawingOnFailure(withdraw = { namespace.kv.delete(key) }) {
             val result = namespace.kv.txn {
                 whenever { createRevision(key) eq 0L }
                 then { put(key = key, value = value) { lease = session.lease } }
@@ -84,6 +88,8 @@ public class Election internal constructor(private val session: Session, prefix:
             namespace.checkStillOwned(key)
             candidate
         }
+        lead = won
+        log.elected(lease = session.lease, revision = won.revision)
     }
 
     /**
@@ -106,14 +112,15 @@ public class Election internal constructor(private val session: Session, prefix:
      * @since 1.0.0
      */
     public suspend fun resign() {
-        val current = lead ?: return
+        val (key, revision) = lead ?: return
         withContext(NonCancellable) {
             session.namespace.kv.txn {
-                whenever { createRevision(current.key) eq current.revision }
-                then { delete(current.key) }
+                whenever { createRevision(key) eq revision }
+                then { delete(key) }
             }
         }
         lead = null
+        log.resigned(session.lease)
     }
 
     /**
@@ -124,7 +131,7 @@ public class Election internal constructor(private val session: Session, prefix:
      * @since 1.0.0
      */
     public suspend fun leader(): Leader? {
-        val (current, _) = session.namespace.oldest(candidates)
+        val [current, _] = session.namespace.oldest(candidates)
         return current?.let(Leader::of)
     }
 
@@ -138,7 +145,7 @@ public class Election internal constructor(private val session: Session, prefix:
     public fun observe(): Flow<Leader> = flow {
         var last: Leader? = null
         while (true) {
-            val (current, revision) = session.namespace.oldest(candidates)
+            val [current, revision] = session.namespace.oldest(candidates)
             if (current == null) {
                 session.namespace.awaitPut(candidates, revision + 1)
                 continue

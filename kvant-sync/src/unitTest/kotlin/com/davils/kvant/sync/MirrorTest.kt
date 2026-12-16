@@ -17,6 +17,9 @@
 package com.davils.kvant.sync
 
 import com.davils.kore.core.validation.report.ValidationException
+import com.davils.kore.kheck.LogLevel
+import com.davils.kore.kheck.LoggerName
+import com.davils.kore.kheck.record.LogValue
 import com.davils.kvant.core.ClientViolationCodes
 import com.davils.kvant.core.EtcdClient
 import com.davils.kvant.core.failure.EtcdException
@@ -27,6 +30,7 @@ import com.davils.kvant.sync.fixture.text
 import com.davils.kvant.sync.fixture.withClients
 import com.davils.kvant.sync.fixture.withEtcd
 import com.davils.kvant.sync.fixture.write
+import com.davils.kvant.testing.RecordingLogger
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
@@ -97,7 +101,7 @@ private suspend fun Flow<MirrorEvent>.shownUntil(
 
 class MirrorTest : FunSpec({
     test("a mirror loads the snapshot in pages, then follows every change") {
-        withClients(count = 1) { (client) ->
+        withClients(count = 1) { [client] ->
             client.writeKeys("a", "b", "c", "d", "e")
             client.write(OTHER to "x")
             val mirrored = async(start = CoroutineStart.UNDISPATCHED) {
@@ -122,7 +126,7 @@ class MirrorTest : FunSpec({
     }
 
     test("a mirror at a revision replays the changes since then with their previous values") {
-        withClients(count = 1) { (client) ->
+        withClients(count = 1) { [client] ->
             val first = client.write(FIRST to "1")
             client.write(FIRST to "2")
             val events = client.mirror(PREFIX.bytes) {
@@ -138,7 +142,7 @@ class MirrorTest : FunSpec({
     }
 
     test("a mirror of a compacted revision fails") {
-        withClients(count = 1) { (client) ->
+        withClients(count = 1) { [client] ->
             val first = client.write(FIRST to "1")
             val second = client.write(FIRST to "2")
             client.kv.compact(second)
@@ -147,7 +151,7 @@ class MirrorTest : FunSpec({
     }
 
     test("a mirror refuses an empty prefix and settings out of bounds") {
-        withClients(count = 1) { (client) ->
+        withClients(count = 1) { [client] ->
             shouldThrow<IllegalArgumentException> { client.mirror("".bytes) }
             val failure = shouldThrow<ValidationException> {
                 client.mirror(PREFIX.bytes) {
@@ -163,7 +167,7 @@ class MirrorTest : FunSpec({
     }
 
     test("the events of a mirror compare by their content") {
-        withClients(count = 1) { (client) ->
+        withClients(count = 1) { [client] ->
             client.write(FIRST to "1")
             val mirrored = client.mirror(PREFIX.bytes)
             val first = mirrored.take(1).toList()
@@ -189,7 +193,7 @@ class MirrorTest : FunSpec({
 
     context("a mirror bounded by maxKeys") {
         test("loads a snapshot of exactly the bound") {
-            withClients(count = 1) { (client) ->
+            withClients(count = 1) { [client] ->
                 client.writeKeys("a", "b", "c")
                 val events = client.mirror(PREFIX.bytes) {
                     maxKeys = 3
@@ -201,7 +205,7 @@ class MirrorTest : FunSpec({
         }
 
         test("fails one key past the bound before it emits that key") {
-            withClients(count = 1) { (client) ->
+            withClients(count = 1) { [client] ->
                 client.writeKeys("a", "b", "c", "d")
                 val seen = mutableListOf<MirrorEvent>()
                 val failure = shouldThrow<EtcdException> {
@@ -213,7 +217,7 @@ class MirrorTest : FunSpec({
         }
 
         test("refuses a bound outside 1 to MAX_KEYS") {
-            withClients(count = 1) { (client) ->
+            withClients(count = 1) { [client] ->
                 shouldThrow<ValidationException> { client.mirror(PREFIX.bytes) { maxKeys = 0 } }
                 val past = MirrorBuilder.MAX_KEYS + 1
                 shouldThrow<ValidationException> { client.mirror(PREFIX.bytes) { maxKeys = past } }
@@ -227,7 +231,7 @@ class MirrorTest : FunSpec({
 
     context("a mirror with a warm history") {
         test("replays the changes after its start before it is synced, then follows every change") {
-            withClients(count = 1) { (client) ->
+            withClients(count = 1) { [client] ->
                 val from = client.write(FIRST to "1")
                 client.write(FIRST to "2")
                 client.write(SECOND to "1")
@@ -273,8 +277,9 @@ class MirrorTest : FunSpec({
             }
         }
 
-        test("is skipped when etcd compacted its start") {
-            withEtcd { etcd, client ->
+        test("is skipped when etcd compacted its start, which a warning below kvant.sync.mirror tells") {
+            val logger = RecordingLogger()
+            withEtcd(configure = { this.logger = logger }) { etcd, client ->
                 val from = client.write(FIRST to "1")
                 client.write(FIRST to "2")
                 val current = client.write(SECOND to "1")
@@ -285,6 +290,9 @@ class MirrorTest : FunSpec({
                     onSynced = { client.write(THIRD to "1") },
                 )
                 shownEvents shouldContainExactly listOf(LOADED_M_A, LOADED_M_B, SYNCED, PUT_M_C)
+                val skipped = logger.records.single { record -> record.logger == LoggerName("kvant.sync.mirror") }
+                skipped.level shouldBe LogLevel.Warn
+                skipped.fields["revision"] shouldBe LogValue.Integer(current)
             }
         }
 
@@ -319,7 +327,7 @@ class MirrorTest : FunSpec({
         }
 
         test("is empty when it starts at the revision of the snapshot") {
-            withClients(count = 1) { (client) ->
+            withClients(count = 1) { [client] ->
                 val current = client.write(FIRST to "1")
                 val events = client.mirror(PREFIX.bytes) {
                     revision = current
@@ -331,7 +339,7 @@ class MirrorTest : FunSpec({
         }
 
         test("refuses a start that is negative or past the revision") {
-            withClients(count = 1) { (client) ->
+            withClients(count = 1) { [client] ->
                 shouldThrow<ValidationException> { client.mirror(PREFIX.bytes) { historyFrom = -1L } }
                 val failure = shouldThrow<ValidationException> {
                     client.mirror(PREFIX.bytes) {
@@ -346,7 +354,7 @@ class MirrorTest : FunSpec({
 
     context("a mirror that reports progress") {
         test("reports progress after it is synced at every request, on a stream of its own") {
-            withClients(count = 1) { (client) ->
+            withClients(count = 1) { [client] ->
                 val written = client.write(FIRST to "1")
                 val events = client.mirror(PREFIX.bytes) {
                     isProgressNotified = true
@@ -361,7 +369,7 @@ class MirrorTest : FunSpec({
         }
 
         test("reports nothing of the progress it asks for unless it is notified") {
-            withClients(count = 1) { (client) ->
+            withClients(count = 1) { [client] ->
                 client.write(FIRST to "1")
                 val events = client.mirror(PREFIX.bytes) { progressRequests = repeatedly() }
                 val shownEvents = events.shownUntil(
@@ -377,7 +385,7 @@ class MirrorTest : FunSpec({
     }
 
     test("the history and progress of a mirror compare by their content") {
-        withClients(count = 1) { (client) ->
+        withClients(count = 1) { [client] ->
             val from = client.write(FIRST to "1")
             client.write(FIRST to "2")
             val events = client.mirror(PREFIX.bytes) { historyFrom = from }
