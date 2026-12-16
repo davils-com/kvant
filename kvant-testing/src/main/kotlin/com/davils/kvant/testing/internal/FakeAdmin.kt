@@ -168,8 +168,9 @@ internal class FakeAdmin(private val state: FakeState, private val member: FakeM
 
     private fun added(request: Message, caller: Caller): Message {
         state.auth.checkAdmin(caller)
+        val highest = state.members.fold(initial = 0L) { found, member -> maxOf(a = found, b = member.id) }
         val added = FakeMember(
-            id = state.members.maxOf(FakeMember::id) + 1,
+            id = highest + 1,
             name = "",
             peerUrls = request.strings(MemberAddRequestMessage.PEER_URLS),
             clientUrls = emptyList(),
