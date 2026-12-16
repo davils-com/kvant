@@ -27,7 +27,7 @@ class ConformanceIntegrationTest : FunSpec({
     withData(nameFn = { version -> "etcd $version" }, VERSIONS) { version ->
         etcdCluster(version).use { cluster ->
             val indexed = conformanceCases().withIndex()
-            withData(nameFn = { (_, case) -> case.name }, indexed.toList()) { (index, case) ->
+            withData(nameFn = { [_, case] -> case.name }, indexed.toList()) { [index, case] ->
                 coroutineScope { cluster.client(this).use { client -> case.run(client, "/conformance/$index/") } }
             }
         }

@@ -40,7 +40,8 @@ import kotlinx.io.bytestring.ByteString
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
 
-private const val PEER: String = "http://new:2380"
+private const val PLAINTEXT: String = "http"
+private const val PEER: String = "$PLAINTEXT://new:2380"
 private const val PRESENT: String = "/present"
 private val MISSING: ByteString = "/missing".bytes
 private const val UNKNOWN_LEASE: Long = 4_242L

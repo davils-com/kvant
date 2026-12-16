@@ -105,7 +105,7 @@ private suspend fun written(writer: EtcdClient, value: String) {
             isWritten = try {
                 client.kv.put(key = KEY.bytes, value = value.bytes)
                 true
-            } catch (expectedFailure: EtcdException) {
+            } catch (_: EtcdException) {
                 val stored = client.kv.get(KEY.bytes)
                 val entry = stored.kvs.single()
                 entry.value.text == value

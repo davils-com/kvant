@@ -42,6 +42,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.io.bytestring.decodeToString
 import kotlin.time.Duration.Companion.milliseconds
@@ -116,10 +117,13 @@ private suspend fun EtcdClient.transfers(worker: Int) {
     }
 }
 
-private suspend fun EtcdCluster.clientsIn(scope: CoroutineScope, block: suspend (List<EtcdClient>) -> Unit) {
+private suspend fun EtcdCluster.clientsIn(
+    scope: CoroutineScope,
+    block: suspend CoroutineScope.(List<EtcdClient>) -> Unit,
+) {
     val clients = List(WORKERS) { client(scope) }
     try {
-        block(clients)
+        scope.block(clients)
     } finally {
         clients.forEach(EtcdClient::close)
     }
@@ -137,7 +141,7 @@ class CoordinationIntegrationTest : FunSpec({
                         cluster.pause(index = 1)
                         delay(3.seconds)
                         cluster.unpause(index = 1)
-                        workers.forEach { worker -> worker.join() }
+                        workers.joinAll()
                         clients.first().numberOf(COUNTER) shouldBe WORKERS * ROUNDS
                     }
                 }
@@ -145,7 +149,7 @@ class CoordinationIntegrationTest : FunSpec({
 
             test("an election passes the lead on when the leader's session closes") {
                 coroutineScope {
-                    cluster.clientsIn(this) { (first, second) ->
+                    cluster.clientsIn(this) { [first, second] ->
                         val leading = first.session(this)
                         val following = second.session(this)
                         val observed = async(start = CoroutineStart.UNDISPATCHED) {
@@ -168,7 +172,7 @@ class CoordinationIntegrationTest : FunSpec({
                         val bank = clients.first()
                         repeat(ACCOUNTS) { index -> bank.kv.put(key = account(index).bytes, value = "$BALANCE".bytes) }
                         val transfers = clients.mapIndexed { worker, client -> launch { client.transfers(worker) } }
-                        transfers.forEach { transfer -> transfer.join() }
+                        transfers.joinAll()
                         val balances = List(ACCOUNTS) { index -> bank.numberOf(account(index)) }
                         balances.sum() shouldBe ACCOUNTS * BALANCE
                         bank.valueOf(account(0)) shouldBe "${balances.first()}"

@@ -33,7 +33,6 @@ import com.davils.kvant.core.internal.client.outcomeOf
 import com.davils.kvant.core.internal.fixture.GatedExchange
 import com.davils.kvant.core.internal.fixture.RecordingCall
 import com.davils.kvant.core.internal.grpc.Duplex
-import com.davils.kvant.core.internal.grpc.StreamEvent
 import com.davils.kvant.core.internal.grpc.UnaryListener
 import com.davils.kvant.core.protocol.Message
 import com.davils.kvant.core.protocol.fixture.SampleMessage
@@ -74,7 +73,7 @@ class RuntimeTest : FunSpec({
     context("a duplex stream") {
         test("ignores requests and sends once it is cancelled") {
             val call = RecordingCall()
-            val duplex = Duplex(call, Channel<StreamEvent>())
+            val duplex = Duplex(call, Channel())
             duplex.request(1)
             duplex.send(ByteArray(1)) shouldBe true
             duplex.cancel()
@@ -88,7 +87,7 @@ class RuntimeTest : FunSpec({
 
         test("is closed when its transport has already terminated") {
             val call = RecordingCall(isRejecting = true)
-            val duplex = Duplex(call, Channel<StreamEvent>())
+            val duplex = Duplex(call, Channel())
             duplex.cancel()
             duplex.send(ByteArray(1)) shouldBe false
             call.cancels shouldBe 1

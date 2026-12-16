@@ -35,9 +35,7 @@ import io.kotest.matchers.string.shouldContain
 private const val A: String = "/a"
 private const val CHANGED: String = "changed"
 
-private class Moved(val attempts: Int, val value: String)
-
-private suspend fun movedWith(client: EtcdClient, level: Isolation): Moved {
+private suspend fun movedWith(client: EtcdClient, level: Isolation): Pair<Int, String> {
     var attempts = 0
     val moved = client.stm({ isolation = level }) {
         attempts += 1
@@ -46,7 +44,7 @@ private suspend fun movedWith(client: EtcdClient, level: Isolation): Moved {
         put(key = "/b".bytes, value = value.bytes)
         value
     }
-    return Moved(attempts, moved)
+    return attempts to moved
 }
 
 private suspend fun attemptsOfRepeatedRead(client: EtcdClient): Int {
@@ -79,12 +77,12 @@ class StmTest : FunSpec({
                 "runs again when its reads repeat" to (Isolation.REPEATABLE_READS to 2),
                 "commits at once when it reads committed values" to (Isolation.READ_COMMITTED to 1),
             ),
-        ) { (level, expected) ->
+        ) { [level, expected] ->
             withEtcd { _, client ->
                 client.write("/a" to "1")
-                val moved = movedWith(client, level)
-                moved.attempts shouldBe expected
-                client.valueOf("/b") shouldBe moved.value
+                val [attempts, value] = movedWith(client, level)
+                attempts shouldBe expected
+                client.valueOf("/b") shouldBe value
             }
         }
     }

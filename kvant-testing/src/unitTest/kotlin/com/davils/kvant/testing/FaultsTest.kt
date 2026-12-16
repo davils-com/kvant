@@ -301,7 +301,7 @@ class FaultsTest : FunSpec({
 
         test("that is frozen keeps its streams open but answers nothing until it is thawed") {
             withEtcd(options = { members = 2 }) { etcd, client ->
-                val (member, other) = etcd.members
+                val [member, other] = etcd.members
                 val only = etcd.client(this, reached = listOf(member)) {
                     timeouts { call = 1.seconds }
                     resilience { retry { maxAttempts = 1 } }

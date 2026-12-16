@@ -29,7 +29,7 @@ import kotlinx.coroutines.flow.toList
 
 class OrderingTest : FunSpec({
     test("a read that goes back in time runs again until it reaches a member that is up to date") {
-        withClients(count = 2) { (current, lagging) ->
+        withClients(count = 2) { [current, lagging] ->
             repeat(5) { index -> current.write("/k" to "$index") }
             val store = RotatingStore(
                 writer = current.kv,
@@ -43,7 +43,7 @@ class OrderingTest : FunSpec({
     }
 
     test("a read that keeps going back in time fails") {
-        withClients(count = 2) { (current, lagging) ->
+        withClients(count = 2) { [current, lagging] ->
             repeat(5) { index -> current.write("/k" to "$index") }
             val store = RotatingStore(writer = current.kv, readers = listOf(lagging.kv)).ordered { maxAttempts = 2 }
             val written = store.txn { then { put(key = "/k".bytes, value = "new".bytes) } }
@@ -55,7 +55,7 @@ class OrderingTest : FunSpec({
     }
 
     test("writes raise the revision the guard has seen and listings pass through") {
-        withClients(count = 1) { (client) ->
+        withClients(count = 1) { [client] ->
             val store = client.kv.ordered()
             store.put(key = "/a".bytes, value = "1".bytes)
             store.delete("/a".bytes)
@@ -66,7 +66,7 @@ class OrderingTest : FunSpec({
     }
 
     test("the guard refuses attempts out of bounds") {
-        withClients(count = 1) { (client) ->
+        withClients(count = 1) { [client] ->
             shouldThrow<ValidationException> { client.kv.ordered { maxAttempts = 0 } }
             shouldThrow<ValidationException> { client.kv.ordered { maxAttempts = OrderingBuilder.MAX_ATTEMPTS + 1 } }
             val defaults = OrderingBuilder().build()

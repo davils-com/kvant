@@ -41,7 +41,7 @@ class EndpointTest : FunSpec({
                 IPV6 to IPV6,
                 "https://[FD00:0:0::1]" to IPV6,
             ),
-        ) { (text, canonical) ->
+        ) { [text, canonical] ->
             Endpoint.parse(text).toString() shouldBe canonical
         }
     }

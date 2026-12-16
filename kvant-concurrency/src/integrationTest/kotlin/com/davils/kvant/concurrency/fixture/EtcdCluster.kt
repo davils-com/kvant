@@ -34,6 +34,7 @@ val VERSIONS: List<String> = listOf("v3.5.36", "v3.6.17", "v3.7.4")
 
 private const val CLIENT_PORT: Int = 2379
 private const val PEER_PORT: Int = 2380
+private const val PEER_SCHEME: String = "http"
 
 private val perAttempt: Duration = 1500.milliseconds
 
@@ -73,7 +74,7 @@ class EtcdCluster(private val network: Network, val containers: List<GenericCont
 fun etcdCluster(version: String, size: Int): EtcdCluster {
     val network = Network.newNetwork()
     val names = List(size) { index -> "etcd-$index" }
-    val initial = names.joinToString(separator = ",") { name -> "$name=http://$name:$PEER_PORT" }
+    val initial = names.joinToString(separator = ",") { name -> "$name=$PEER_SCHEME://$name:$PEER_PORT" }
     val containers = names.map { name ->
         val container = GenericContainer(DockerImageName.parse("gcr.io/etcd-development/etcd:$version"))
         container.withNetwork(network)
@@ -87,7 +88,7 @@ fun etcdCluster(version: String, size: Int): EtcdCluster {
             "--listen-client-urls=http://0.0.0.0:$CLIENT_PORT",
             "--advertise-client-urls=http://localhost:$CLIENT_PORT",
             "--listen-peer-urls=http://0.0.0.0:$PEER_PORT",
-            "--initial-advertise-peer-urls=http://$name:$PEER_PORT",
+            "--initial-advertise-peer-urls=$PEER_SCHEME://$name:$PEER_PORT",
             "--initial-cluster=$initial",
         )
         container

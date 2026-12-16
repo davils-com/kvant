@@ -34,6 +34,7 @@ const val OLD_VERSION: String = "v3.4.45"
 
 private const val IMAGE: String = "gcr.io/etcd-development/etcd"
 private const val PEER_PORT: Int = 2380
+private const val PEER_SCHEME: String = "http"
 private const val CERTS: String = "/etc/etcd"
 private const val READY: String = ".*ready to serve client requests.*"
 private val STARTUP: Duration = Duration.ofMinutes(2)
@@ -68,7 +69,7 @@ fun etcdCluster(
 ): EtcdCluster {
     val network = Network.newNetwork()
     val names = List(size) { index -> "etcd-$index" }
-    val initial = names.joinToString(separator = ",") { name -> "$name=http://$name:$PEER_PORT" }
+    val initial = names.joinToString(separator = ",") { name -> "$name=$PEER_SCHEME://$name:$PEER_PORT" }
     val scheme = "https".takeIf { tls != null } ?: "http"
     val nodes = names.map { name ->
         val settings = NodeSettings(name = name, initial = initial, scheme = scheme, flags = flags + tlsFlags(tls))
@@ -106,7 +107,7 @@ private fun commandOf(settings: NodeSettings): List<String> = listOf(
     "--listen-client-urls=${settings.scheme}://0.0.0.0:$CLIENT_PORT",
     "--advertise-client-urls=${settings.scheme}://localhost:$CLIENT_PORT",
     "--listen-peer-urls=http://0.0.0.0:$PEER_PORT",
-    "--initial-advertise-peer-urls=http://${settings.name}:$PEER_PORT",
+    "--initial-advertise-peer-urls=$PEER_SCHEME://${settings.name}:$PEER_PORT",
     "--initial-cluster=${settings.initial}",
     "--initial-cluster-state=new",
 ) +

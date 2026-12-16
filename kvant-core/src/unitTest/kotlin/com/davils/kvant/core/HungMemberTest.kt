@@ -83,7 +83,7 @@ class HungMemberTest : FunSpec({
 
         test("loses no lease whose renewals it held, because they move to another member") {
             withEtcd(options = { members = 2 }, configure = { timeouts { attempt = perAttempt } }) { etcd, client ->
-                val (holding, spare) = etcd.members
+                val [holding, spare] = etcd.members
                 spare.down()
                 val lease = client.leases.grant(ttl)
                 val renewing = launch { client.leases.keepAlive(lease.id).collect { } }
@@ -104,7 +104,7 @@ class HungMemberTest : FunSpec({
                     streamProbe = perAttempt
                 }
             }) { etcd, client ->
-                val (holding, spare) = etcd.members
+                val [holding, spare] = etcd.members
                 spare.down()
                 val writer = etcd.client(this, reached = listOf(spare))
                 val watch = client.watcher.watch(key)

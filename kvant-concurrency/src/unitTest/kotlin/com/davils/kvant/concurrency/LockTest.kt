@@ -43,7 +43,7 @@ class LockTest : FunSpec({
     context("a mutex") {
         test("is held by one contender at a time, in the order they came") {
             withEtcd { _, client ->
-                val (first, second) = client.sessions(this, count = 2)
+                val [first, second] = client.sessions(this, count = 2)
                 val held = first.mutex(LOCK)
                 val waiting = second.mutex(LOCK)
                 held.lock()
@@ -65,7 +65,7 @@ class LockTest : FunSpec({
 
         test("fences writes by whether it is still held") {
             withEtcd { _, client ->
-                val (first, second) = client.sessions(this, count = 2)
+                val [first, second] = client.sessions(this, count = 2)
                 val stale = first.mutex(LOCK)
                 stale.lock()
                 val guarded = client.kv.txn {
@@ -100,7 +100,7 @@ class LockTest : FunSpec({
 
         test("leaves the waiting contender of its session in place when a try fails") {
             withEtcd { _, client ->
-                val (first, second) = client.sessions(this, count = 2)
+                val [first, second] = client.sessions(this, count = 2)
                 first.mutex(LOCK).lock()
                 val waiting = async(start = CoroutineStart.UNDISPATCHED) { second.mutex(LOCK).lock() }
                 delay(SETTLE)
@@ -123,7 +123,7 @@ class LockTest : FunSpec({
 
         test("withdraws a contender whose wait is cancelled") {
             withEtcd { _, client ->
-                val (first, second) = client.sessions(this, count = 2)
+                val [first, second] = client.sessions(this, count = 2)
                 first.mutex(LOCK).lock()
                 withTimeoutOrNull(SETTLE) { second.mutex(LOCK).lock() } shouldBe null
                 client.countOf(LOCK) shouldBe 1L
@@ -132,7 +132,7 @@ class LockTest : FunSpec({
 
         test("fails a contender whose session expired while it waited") {
             withEtcd { _, client ->
-                val (first, second) = client.sessions(this, count = 2)
+                val [first, second] = client.sessions(this, count = 2)
                 val holder = first.mutex(LOCK)
                 holder.lock()
                 val acquired = async(start = CoroutineStart.UNDISPATCHED) {
@@ -167,7 +167,7 @@ class LockTest : FunSpec({
     context("a read-write mutex") {
         test("lets readers share it and a writer wait for them") {
             withEtcd { _, client ->
-                val (first, second, third) = client.sessions(this, count = 3)
+                val [first, second, third] = client.sessions(this, count = 3)
                 val reader = first.readWriteMutex(LOCK)
                 val other = second.readWriteMutex(LOCK)
                 val writer = third.readWriteMutex(LOCK)
@@ -193,7 +193,7 @@ class LockTest : FunSpec({
 
         test("holds one lock at a time and fails a reader whose session expired while it waited") {
             withEtcd { _, client ->
-                val (first, second) = client.sessions(this, count = 2)
+                val [first, second] = client.sessions(this, count = 2)
                 val writer = first.readWriteMutex(LOCK)
                 writer.writeLock()
                 shouldThrow<IllegalStateException> { writer.readLock() }
@@ -209,7 +209,7 @@ class LockTest : FunSpec({
 
         test("withdraws a reader whose wait is cancelled") {
             withEtcd { _, client ->
-                val (first, second) = client.sessions(this, count = 2)
+                val [first, second] = client.sessions(this, count = 2)
                 first.readWriteMutex(LOCK).writeLock()
                 withTimeoutOrNull(SETTLE) { second.readWriteMutex(LOCK).readLock() } shouldBe null
                 client.countOf(LOCK) shouldBe 1L
