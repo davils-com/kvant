@@ -61,6 +61,15 @@ private fun tokenOf(exchange: GatedExchange): PasswordToken = PasswordToken(
     reporter = Reporter("test", Telemetry.None),
 )
 
+private fun outcomeOfDoubleAnswer(): Result<Message>? {
+    var outcome: Result<Message>? = null
+    val listener = UnaryListener { result -> outcome = result }
+    listener.onMessage(message(SampleMessage))
+    listener.onMessage(message(SampleMessage))
+    listener.onClose(Status.OK, Metadata())
+    return outcome
+}
+
 class RuntimeTest : FunSpec({
     context("a duplex stream") {
         test("ignores requests and sends once it is cancelled") {
@@ -88,12 +97,7 @@ class RuntimeTest : FunSpec({
 
     context("a unary call") {
         test("that answers twice fails instead of returning the last answer") {
-            var outcome: Result<Message>? = null
-            val listener = UnaryListener { result -> outcome = result }
-            listener.onMessage(message(SampleMessage))
-            listener.onMessage(message(SampleMessage))
-            listener.onClose(Status.OK, Metadata())
-            outcome?.isFailure shouldBe true
+            outcomeOfDoubleAnswer()?.isFailure shouldBe true
         }
     }
 

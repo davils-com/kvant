@@ -25,6 +25,7 @@ import com.davils.kvant.concurrency.fixture.write
 import com.davils.kvant.concurrency.stm.Isolation
 import com.davils.kvant.concurrency.stm.StmBuilder
 import com.davils.kvant.concurrency.stm.stm
+import com.davils.kvant.core.EtcdClient
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.datatest.withData
@@ -33,6 +34,41 @@ import io.kotest.matchers.string.shouldContain
 
 private const val A: String = "/a"
 private const val CHANGED: String = "changed"
+
+private class Moved(val attempts: Int, val value: String)
+
+private suspend fun movedWith(client: EtcdClient, level: Isolation): Moved {
+    var attempts = 0
+    val moved = client.stm({ isolation = level }) {
+        attempts += 1
+        val value = get("/a".bytes)?.text.orEmpty()
+        if (attempts == 1) client.write(A to CHANGED)
+        put(key = "/b".bytes, value = value.bytes)
+        value
+    }
+    return Moved(attempts, moved)
+}
+
+private suspend fun attemptsOfRepeatedRead(client: EtcdClient): Int {
+    var attempts = 0
+    client.stm({ isolation = Isolation.REPEATABLE_READS }) {
+        attempts += 1
+        get("/a".bytes)
+        if (attempts == 1) client.write("/a" to "2")
+    }
+    return attempts
+}
+
+private suspend fun attemptsOfSnapshotWrite(client: EtcdClient): Int {
+    var attempts = 0
+    client.stm {
+        attempts += 1
+        get("/a".bytes)
+        if (attempts == 1) client.write("/c" to CHANGED)
+        put(key = "/c".bytes, value = "mine".bytes)
+    }
+    return attempts
+}
 
 class StmTest : FunSpec({
     context("a transaction whose read changed meanwhile") {
@@ -46,16 +82,9 @@ class StmTest : FunSpec({
         ) { (level, expected) ->
             withEtcd { _, client ->
                 client.write("/a" to "1")
-                var attempts = 0
-                val moved = client.stm({ isolation = level }) {
-                    attempts += 1
-                    val value = get("/a".bytes)?.text.orEmpty()
-                    if (attempts == 1) client.write(A to CHANGED)
-                    put(key = "/b".bytes, value = value.bytes)
-                    value
-                }
-                attempts shouldBe expected
-                client.valueOf("/b") shouldBe moved
+                val moved = movedWith(client, level)
+                moved.attempts shouldBe expected
+                client.valueOf("/b") shouldBe moved.value
             }
         }
     }
@@ -63,27 +92,14 @@ class StmTest : FunSpec({
     test("a transaction of repeatable reads that only reads runs again when a read changed meanwhile") {
         withEtcd { _, client ->
             client.write("/a" to "1")
-            var attempts = 0
-            client.stm({ isolation = Isolation.REPEATABLE_READS }) {
-                attempts += 1
-                get("/a".bytes)
-                if (attempts == 1) client.write("/a" to "2")
-            }
-            attempts shouldBe 2
+            attemptsOfRepeatedRead(client) shouldBe 2
         }
     }
 
     test("a snapshot transaction runs again when a key it writes changed meanwhile") {
         withEtcd { _, client ->
             client.write("/a" to "1")
-            var attempts = 0
-            client.stm {
-                attempts += 1
-                get("/a".bytes)
-                if (attempts == 1) client.write("/c" to "changed")
-                put(key = "/c".bytes, value = "mine".bytes)
-            }
-            attempts shouldBe 2
+            attemptsOfSnapshotWrite(client) shouldBe 2
         }
     }
 

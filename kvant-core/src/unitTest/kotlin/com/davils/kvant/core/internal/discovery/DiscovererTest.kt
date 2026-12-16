@@ -16,6 +16,7 @@
 
 package com.davils.kvant.core.internal.discovery
 
+import com.davils.kvant.core.EtcdClient
 import com.davils.kvant.core.config.ClientConfigurationBuilder
 import com.davils.kvant.core.endpoint.Discovery
 import com.davils.kvant.core.endpoint.DiscoveryBuilder
@@ -59,6 +60,14 @@ private fun discovererOf(discovery: Discovery, answers: List<String>?): Discover
     reporter = Reporter("test", Telemetry.None),
     lookup = SrvLookup { answers },
 )
+
+private suspend fun awaitEndpoints(client: EtcdClient, count: Int) {
+    var waited = 0
+    while (client.endpoints.size < count && waited < WAIT_STEPS) {
+        delay(100.milliseconds)
+        waited += 1
+    }
+}
 
 class DiscovererTest : FunSpec({
     context("an SRV record") {
@@ -186,11 +195,7 @@ class DiscovererTest : FunSpec({
             coroutineScope {
                 etcd.client(this, reached = etcd.members.take(1), syncInterval = 1.seconds).use { client ->
                     client.endpoints.size shouldBe 1
-                    var waited = 0
-                    while (client.endpoints.size < 3 && waited < WAIT_STEPS) {
-                        delay(100.milliseconds)
-                        waited += 1
-                    }
+                    awaitEndpoints(client, count = 3)
                     client.endpoints shouldContainExactly etcd.members.map { it.endpoint }
                 }
             }
