@@ -16,12 +16,12 @@
         },
         {
             "id": "github:etcd-io/etcd",
-            "reviewedOn": "2026-11-30",
-            "note": "Reviewed for Kvant 1.0.0: the etcd API of 3.5 to 3.7, gRPC over HTTP/2, the protobuf encoding, TLS 1.3 with ALPN h2, DNS SRV, URIs, host names and Unicode as Kvant uses them.",
+            "reviewedOn": "2026-12-16",
+            "note": "Reviewed for Kvant 2.0.0: etcd v3.7.5 fixes an RBAC bypass for a non-nil, empty range_end, shortens lease keepalives after a loss of leadership and bumps dependencies; the client API and its messages are unchanged, and Kvant never sends an empty range_end, because its message builder drops empty fields.",
             "snapshot": {
                 "title": "etcd-io/etcd",
-                "revision": "v3.7.4",
-                "published": "2026-11-19",
+                "revision": "v3.7.5",
+                "published": "2026-12-16",
                 "withdrawn": false,
                 "replacedBy": [],
                 "updatedBy": [],
@@ -30,12 +30,12 @@
         },
         {
             "id": "github:grpc/grpc",
-            "reviewedOn": "2026-11-30",
-            "note": "Reviewed for Kvant 1.0.0: the etcd API of 3.5 to 3.7, gRPC over HTTP/2, the protobuf encoding, TLS 1.3 with ALPN h2, DNS SRV, URIs, host names and Unicode as Kvant uses them.",
+            "reviewedOn": "2026-12-16",
+            "note": "Reviewed for Kvant 2.0.0: gRPC Core v1.84.5 is a patch of an older line that fixes the Python AsyncIO server; the protocol of gRPC over HTTP/2 that Kvant speaks through grpc-java is unchanged.",
             "snapshot": {
                 "title": "grpc/grpc",
-                "revision": "v1.86.0",
-                "published": "2026-11-30",
+                "revision": "v1.84.5",
+                "published": "2026-12-15",
                 "withdrawn": false,
                 "replacedBy": [],
                 "updatedBy": [],
