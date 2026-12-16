@@ -5,6 +5,68 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2.0.0
+
+Kvant logs through kore-kheck and hands the unexpected failures of its background loops to a failure handler of
+Knot; the binding to the shutdown of Knot moves out of the optional kvant-shutdown into kvant-core and
+kvant-concurrency. Kvant moves to Kotlin 2.5.0 and the new majors of Kore, konfetti, kollect, Kontinuity, Konnect,
+Knot and krypt.
+
+### Added
+
+- **Logging through kore-kheck.** `etcdClient(scope) { logger = ... }` takes a `com.davils.kore.kheck.Logger`,
+  `Logger.None` by default. The client writes below `kvant.core.client`: the connection to a member with its version,
+  a member it refuses, a change of its endpoints, a new leader, a member that answers while etcd elects one, the
+  breaker of a member that opens or closes, a call that failed after its retries, a write whose outcome is unknown, a
+  watch stream that is opened again, a watch whose revision was compacted, a lease it lost, an unexpected failure of
+  a background loop and the steps of `shutdown()` and `close()`. Sessions and elections write below
+  `kvant.concurrency.session` and `kvant.concurrency.election`, a mirror that skips a compacted history below
+  `kvant.sync.mirror`. A record never carries a key, a value, a user name, a password or a token.
+- **Unexpected failures go to a failure handler of Knot.** `etcdClient(scope) { failures = handler }` takes a
+  `com.davils.knot.failure.FailureHandler`. A defect in the watch stream, the keepalive of leases or the discovery of
+  members, a failure that is not an `EtcdException`, is submitted with the origin `etcd-watch`,
+  `etcd-lease-keepalive` or `etcd-discovery` and the name of the client, logged as an error and handed to the watches
+  and keepalives the loop served. Before, such a failure escaped the loop and its watches and keepalives waited
+  forever.
+- **`EtcdFailure.isTransient`** tells a failure that may pass when the call is made again later, such as
+  `Unreachable`, `UNAVAILABLE`, `NO_LEADER`, `LEADER_CHANGED` or `TIMEOUT_DUE_TO_LEADER_FAIL`, from one that ends the
+  operation, such as `PERMISSION_DENIED`, an invalid argument, a compaction or an unknown outcome.
+- **`FailureClassificationBuilder.etcdFailures()`** lets a failure handler of Knot ignore the transient failures of
+  etcd and those of a closed client, such as `failures(scope) { classify { etcdFailures() } }`; every other
+  `EtcdException` stays recoverable and none is fatal.
+- **`Namespace.configuration`**, the configuration of the client a namespace belongs to, through which
+  kvant-concurrency and kvant-sync reach its logger.
+- **`RecordingLogger` and `LoggedRecord` in kvant-testing**, a logger that keeps every record for tests.
+
+### Changed
+
+- **Breaking: kvant-shutdown is gone.** `ShutdownPlanBuilder.etcdClient(client)` moved to `com.davils.kvant.core`
+  and `ShutdownPlanBuilder.session(session)` to `com.davils.kvant.concurrency`, with the same phases and task
+  names. kvant-core depends on `com.davils:knot-shutdown` and `com.davils:knot-failure` as an API, kvant-concurrency
+  on `com.davils:knot-shutdown`, and kvant-bom no longer names kvant-shutdown.
+- **Breaking: `Namespace` declares `configuration`**, so a class of a caller that implements `Namespace` or
+  `EtcdClient` implements it as well.
+- **Breaking: built with Kotlin 2.5.0** at language and API version 2.5, so Kvant needs Kotlin 2.5 or newer, on
+  Kore 3.4.1, konfetti 2.1.1, kollect 3.0.0, Kontinuity 3.0.0, Konnect 2.0.0, Knot 4.0.0 and krypt 2.0.0, with
+  Kreate 5.12.0 and Gradle 9.9.4. An application moves to these majors together with Kvant. grpc-java 1.86.0,
+  Testcontainers 2.0.5, kotlinx-coroutines 1.11.0 and kotlinx-io 0.9.3 stay.
+- **TLS follows krypt 2.0.0.** A client that is given no TLS uses the defaults of krypt, which offer only the hybrid
+  post-quantum key exchanges of TLS 1.3 that the JSSE provider supports; a `tls { }` of the caller decides its groups
+  itself.
+- **A session ends quietly on every failure of its keepalive** and logs it; before, a failure that was not an
+  `EtcdException` escaped into the scope of the session.
+- **The pipeline runs kotlin-workflow 2.1.1** on Linux alone, which removes the trust rule for local builds of Kreate
+  before every CI build.
+
+### Migration
+
+| 1.x | 2.0 |
+|---|---|
+| `com.davils:kvant-shutdown` | `com.davils:kvant-core` and `com.davils:kvant-concurrency` |
+| `import com.davils.kvant.shutdown.etcdClient` | `import com.davils.kvant.core.etcdClient` |
+| `import com.davils.kvant.shutdown.session` | `import com.davils.kvant.concurrency.session` |
+| a class implementing `Namespace` | implements `val configuration: ClientConfiguration` as well |
+
 ## 1.2.1 - 2026-12-05
 
 ### Fixed

@@ -7,18 +7,18 @@ It is built on [Kore](https://github.com/davils-com/kore) and published under th
 
 | Module | Artifact | What it holds |
 |---|---|---|
-| `kvant-core` | `com.davils:kvant-core` | The client: KV, transactions, watches, leases, cluster, maintenance, auth and namespaces, with endpoint balancing and discovery, TLS, retries and telemetry |
-| `kvant-concurrency` | `com.davils:kvant-concurrency` | Sessions, mutexes, read-write mutexes, elections, software transactional memory, barriers, double barriers and work queues |
+| `kvant-core` | `com.davils:kvant-core` | The client: KV, transactions, watches, leases, cluster, maintenance, auth and namespaces, with endpoint balancing and discovery, TLS, retries, telemetry, logging, failure handling and its task in the shutdown of [Knot](https://github.com/davils-com/knot) |
+| `kvant-concurrency` | `com.davils:kvant-concurrency` | Sessions, mutexes, read-write mutexes, elections, software transactional memory, barriers, double barriers and work queues, and sessions in the shutdown of Knot |
 | `kvant-sync` | `com.davils:kvant-sync` | The mirror of a prefix and a guard against answers that go back in time |
-| `kvant-shutdown` | `com.davils:kvant-shutdown` | Optional: sessions and the client in the shutdown of [Knot](https://github.com/davils-com/knot) |
 | `kvant-testing` | `com.davils:kvant-testing` | An etcd in memory with faults, a test PKI and the conformance suite of etcd; keep it out of production class paths |
 | `kvant-bom` | `com.davils:kvant-bom` | One version for every Kvant module |
 
 Kvant talks to etcd 3.5, 3.6 and 3.7 through [grpc-java](https://github.com/grpc/grpc-java) with its shaded Netty
 and a bounded protobuf codec of its own, without protobuf-java. It secures connections through
 [Krypt](https://github.com/davils-com/krypt), retries through [Kontinuity](https://github.com/davils-com/kontinuity)
-and reports through [Kollect](https://github.com/davils-com/kollect) and [Konfetti](https://github.com/davils-com/konfetti);
-it never logs. Kvant is written for Kotlin 2.4 or newer and requires JDK 25.
+reports through [Kollect](https://github.com/davils-com/kollect) and [Konfetti](https://github.com/davils-com/konfetti),
+logs through the logging API of Kore and hands unexpected failures to the failure handler of Knot. Kvant is written
+for Kotlin 2.5 or newer and requires JDK 25.
 
 ## Installation
 
@@ -40,7 +40,7 @@ dependencyResolutionManagement {
 ```kotlin
 // build.gradle.kts
 dependencies {
-    implementation(platform("com.davils:kvant-bom:1.2.1"))
+    implementation(platform("com.davils:kvant-bom:2.0.0"))
     implementation("com.davils:kvant-core")
     implementation("com.davils:kvant-concurrency")
     testImplementation("com.davils:kvant-testing")
@@ -72,6 +72,35 @@ The client checks its configuration as a whole and reports every violation at on
 `insecureTransport()` is set, and a password or token is never sent over plaintext. Instead of fixed endpoints,
 `discovery { dnsSrv("example.com"); memberSync { interval = 5.minutes } }` finds the members through DNS SRV and keeps
 them in step with the cluster. `shutdown()` ends the client gracefully, `close()` at once.
+
+## Logging, failures and shutdown
+
+```kotlin
+val handler = failures(scope) { classify { etcdFailures() } }
+
+val client = etcdClient(scope) {
+    endpoints("https://etcd-0:2379")
+    logger = applicationLogger
+    failures = handler
+}
+
+val plan = shutdown(scope) {
+    session(session)
+    etcdClient(client)
+}
+```
+
+The client logs to the `logger` it is given, any `Logger` of kore-kheck such as one of kheck, `Logger.None` by default, below `kvant.core.client`: connections
+and refused members, changes of the endpoints and of the leader, breakers that open and close, calls that failed after
+their retries, writes whose outcome is unknown, watch streams opened again, compacted watches, lost leases and the
+steps of a shutdown. Sessions, elections and mirrors log below `kvant.concurrency` and `kvant.sync`. A record never
+carries a key, a value, a user name, a password or a token.
+
+A defect in a background loop of the client, the watch stream, the keepalive of leases or the discovery of members,
+goes to the `failures` handler of Knot, is logged and fails the watches and keepalives of that loop instead of leaving
+them waiting. `EtcdFailure.isTransient` tells a failure that may pass from one that ends an operation, and
+`etcdFailures()` lets a failure handler ignore the transient ones. In a shutdown plan of Knot, `session` closes a
+session in the stop phase and `etcdClient` shuts the client down in the release phase.
 
 ## Keys and transactions
 

@@ -6,7 +6,8 @@ Security fixes are released for the latest minor version of the current major re
 
 | Version | Supported |
 |---------|-----------|
-| 1.2.x   | Yes       |
+| 2.0.x   | Yes       |
+| 1.2.x   | No        |
 | 1.1.x   | No        |
 | 1.0.x   | No        |
 
@@ -38,8 +39,9 @@ The following are **in scope**:
   unexpected exception, or accept a malformed message,
 - a write that Kvant sends twice, or a write whose outcome is unknown but that Kvant reports as failed or as applied,
 - a watch that skips a revision or delivers one twice,
-- a password, a token or a private key that reaches a message, a `toString`, an event or a meter, or that is sent
-  over plaintext,
+- a password, a token or a private key that reaches a message, a `toString`, an event, a meter or a log record, or
+  that is sent over plaintext,
+- a key, a value or a user name that reaches a log record of Kvant,
 - a snapshot that Kvant accepts although its digest does not match,
 - a lock, an election or a transaction of `kvant-concurrency` that lets two holders in at once while both their
   sessions are alive.
@@ -57,8 +59,12 @@ The following are **not** vulnerabilities in Kvant:
   Kreate rates grpc-netty-shaded at a risk score of 75 and Guava, which grpc-java needs, at 40, so the gate of Kvant
   fails at 80 instead of the default. Vulnerabilities in these libraries are still found by OSV.dev and Trivy on
   every build; a vulnerability, unlike a risk score, is never accepted.
-- **Logging of grpc-java.** Kvant never logs. grpc-java logs through `java.util.logging` and its messages may name
-  the address of a member; configure `java.util.logging` if that must not reach your logs.
+- **Logging of grpc-java.** Kvant logs only to the logger of its configuration, `Logger.None` by default, and names
+  members, revisions, lease ids, methods and error names there. grpc-java logs through `java.util.logging` and its
+  messages may name the address of a member; configure `java.util.logging` if that must not reach your logs.
+- **Causes in log records and failure reports.** A record of an unexpected failure or of a session whose keepalive
+  failed carries the failure as its cause, and the failure handler of Knot receives it as it was thrown; a failure of
+  etcd keeps the gRPC status of the member as its cause, text the member chose.
 - **A lock is only as safe as its session.** A holder whose lease expires, for example after a long pause of its
   process, loses the lock while it may still believe it holds it. Fence writes done under a lock with
   `isHeld(mutex)` in the transaction or with the revision of the mutex as a fencing token.

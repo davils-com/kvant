@@ -3,18 +3,18 @@
 Binding rules for every agent and every person working in this repository. Kvant is the etcd v3 client of Davils:
 a Kotlin client for the JVM with coroutines, flows and builders, made for production and for critical systems. It is
 built on Kore, the foundation library of Davils, and follows its rules; it speaks gRPC through grpc-java with its own
-bounded protobuf codec, secures connections through Krypt, retries through Kontinuity and reports through Kollect and
-Konfetti. It never logs.
+bounded protobuf codec, secures connections through Krypt, retries through Kontinuity, reports through Kollect and
+Konfetti, logs through the logging API of Kore (kore-kheck) and hands unexpected failures to the failure handler of
+Knot.
 It is published under the Apache License 2.0 and is built to the standard it is used for, with security first.
 
 ## Repository
 
 | Module | Artifact | Purpose |
 |---|---|---|
-| `kvant-core` | `com.davils:kvant-core` | The client: configuration, endpoints and discovery, the protobuf codec and schemas of the etcd API, KV, transactions, watches, leases, cluster, maintenance, auth, namespaces, failures and telemetry |
-| `kvant-concurrency` | `com.davils:kvant-concurrency` | Coordination on etcd: sessions, mutexes, read-write mutexes, elections, software transactional memory, barriers, double barriers and work queues |
+| `kvant-core` | `com.davils:kvant-core` | The client: configuration, endpoints and discovery, the protobuf codec and schemas of the etcd API, KV, transactions, watches, leases, cluster, maintenance, auth, namespaces, failures, telemetry, logging and the task of the client in the shutdown of Knot |
+| `kvant-concurrency` | `com.davils:kvant-concurrency` | Coordination on etcd: sessions, mutexes, read-write mutexes, elections, software transactional memory, barriers, double barriers and work queues, and the task of a session in the shutdown of Knot |
 | `kvant-sync` | `com.davils:kvant-sync` | Keeping a copy of etcd: the mirror of a prefix and the ordering guard |
-| `kvant-shutdown` | `com.davils:kvant-shutdown` | Optional binding of sessions and the client to the coordinated shutdown of Knot |
 | `kvant-testing` | `com.davils:kvant-testing` | An etcd in memory with faults, a test PKI and the conformance suite of etcd; never on a production class path |
 | `kvant-bom` | `com.davils:kvant-bom` | The bill of materials: one version for every Kvant module |
 | `kvant-benchmark` | - | JMH benchmarks of the codec and of calls against the etcd in memory; never published |
@@ -96,8 +96,12 @@ passes may come from an attacker. Kvant fails closed.
   hard bound in `Limits`; nothing is truncated silently.
 - **Strict decoding.** The codec refuses non-canonical varints, out-of-range numbers, repeated singular fields,
   invalid UTF-8 and wrong wire types; a malformed answer becomes `EtcdFailure.Malformed`.
-- **No secret leaves.** Passwords and tokens live in `SecretText`, never in a `toString`, a message, an event or a
-  meter. A password is never sent over plaintext; plaintext is refused unless `insecureTransport()` is set.
+- **No secret leaves.** Passwords and tokens live in `SecretText`, never in a `toString`, a message, an event, a
+  meter or a log record. A log record carries no key, value or user name either: it names the client, endpoints,
+  member ids, revisions, lease ids, methods, error names and counts.
+- **No failure is swallowed.** A background loop of the client hands a failure that is not an `EtcdException` to the
+  failure handler of its configuration, logs it and fails the watches and keepalives it served; it never ends
+  silently and never leaves a caller waiting. A password is never sent over plaintext; plaintext is refused unless `insecureTransport()` is set.
 - **Never echo input.** A message says what is wrong in constant text; keys, values and names are shown only by their
   size, and every name is escaped with `SafeText` at the sink.
 - **Verify what etcd sends.** A snapshot is checked against the SHA-256 that etcd appends, a member older than the
@@ -126,16 +130,18 @@ pause of a real member in each of the three versions.
 - Every module applies exactly one plugin and declares nothing but its description and its dependencies. Detekt,
   Kover, Kotest, Trivy, the compiler and publishing are configured only in `build-logic`, through Kreate.
 - `build-logic` holds no Kotlin classes, no tasks of its own and no Gradle API calls beyond reading the version
-  catalog.
+  catalog and, as in krypt, the substitution of `org.lz4:lz4-java` by `at.yawk.lz4:lz4-java` on the classpaths of
+  Detekt, which Kreate cannot express.
 - Dependencies are declared in `gradle/libs.versions.toml`. Libraries of JetBrains and of Davils (Kore, Konfetti,
   Kollect, Kontinuity, Krypt, Konnect, Knot) may be added when they are needed; every other dependency needs the
   approval of a maintainer. Approved are grpc-java (`grpc-api`, `grpc-core`, `grpc-netty-shaded`, and
   `grpc-inprocess` for the etcd in memory) and Testcontainers for the integration tests. Kvant uses no protobuf-java
-  and no protoc. Resilience comes from Kontinuity as a direct dependency, never from a module of its own; Knot is
-  reached only through the optional `kvant-shutdown`.
+  and no protoc. Resilience comes from Kontinuity as a direct dependency, never from a module of its own. Knot is an API
+  dependency: `knot-shutdown` of kvant-core and kvant-concurrency, `knot-failure` of kvant-core. Logging comes from
+  `kore-kheck`, the logging API of Kore, never from an implementation such as kheck.
 - grpc-java resolves the endpoints of a client through its DNS resolver, with targets of the form `dns:///host:port`,
   because grpc-netty does not resolve unresolved socket addresses. grpc-java logs through `java.util.logging`; Kvant
-  itself never logs.
+  logs only to the `logger` of its configuration.
 - Only `repo.davils.com` serves `com.davils` and its subgroups, through `exclusiveContent`. Everything else comes
   from Maven Central, except the Gradle plugins that only the Gradle Plugin Portal has. Nothing is ever resolved from
   `mavenLocal()`.
@@ -145,8 +151,10 @@ pause of a real member in each of the three versions.
   ./gradlew kreateResolveAndLockAll --write-locks --write-verification-metadata pgp,sha256 --export-keys --no-configuration-cache
   ```
 
-- Kvant builds only with released versions of Kreate and the Davils libraries; `gradle/verification-metadata.xml`
-  trusts `com.davils` artifacts only by the signature of the Davils release key.
+- Kvant is released only with released versions of Kreate and the Davils libraries; `gradle/verification-metadata.xml`
+  trusts `com.davils` artifacts only by the signature of the Davils release key and by the one trust rule of Kreate
+  local development for `-local-SNAPSHOT` builds, which `kreateLocalPublish` installs on a developer's machine and
+  which the pipeline removes before every build.
 - The assurance gate of Kvant fails at a risk score of 80 instead of the default, because grpc-netty-shaded scores 75
   and Guava, which grpc-java needs, 40: a transport for etcd without them would mean a second gRPC implementation.
   This is decided for Kvant alone and recorded in `kvant.assurance`. A finding that is a known, harmless property of a
