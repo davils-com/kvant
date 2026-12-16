@@ -180,8 +180,7 @@ public class MessageBuilder internal constructor(private val schema: Schema) {
     private fun append(field: Field, items: List<Any>, accepted: Set<FieldKind>) {
         checkField(field, isRepeated = true, accepted = accepted)
         if (items.isEmpty()) return
-        @Suppress("UNCHECKED_CAST")
-        val existing = (values[field.number] as? List<Any>).orEmpty()
+        val existing = (values[field.number] as? List<*>).orEmpty().filterNotNull()
         values[field.number] = existing + items
     }
 

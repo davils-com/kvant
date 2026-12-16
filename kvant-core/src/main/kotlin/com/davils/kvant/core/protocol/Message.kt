@@ -19,7 +19,9 @@
 package com.davils.kvant.core.protocol
 
 import com.davils.kore.core.annotation.DavilsInternal
+import com.davils.kore.core.collection.immutableList
 import kotlinx.io.bytestring.ByteString
+import kotlin.reflect.cast
 
 private val EMPTY_BYTES: ByteString = ByteString()
 
@@ -184,10 +186,11 @@ public class Message internal constructor(public val schema: Schema, private val
         return valueOf(field)
     }
 
-    private fun <T> repeated(field: Field, accepted: Set<FieldKind>): List<T> {
+    private inline fun <reified T : Any> repeated(field: Field, accepted: Set<FieldKind>): List<T> {
         require(field.isRepeated && field.kind in accepted) { "The field is not of the requested kind" }
-        @Suppress("UNCHECKED_CAST")
-        return (valueOf(field) as? List<T>).orEmpty()
+        val items = (valueOf(field) as? List<*>).orEmpty()
+        val typed = items.map(T::class::cast)
+        return typed.immutableList()
     }
 
     private companion object {

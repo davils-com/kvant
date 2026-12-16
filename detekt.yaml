@@ -114,9 +114,19 @@ coroutines:
 
 standard-library:
   # Tests keep clients and fakes open on purpose, to inspect them after the act or to hand them to a shutdown plan.
+  # testEtcd() of kvant-testing creates an etcd for its caller, who closes it, so it never closes it itself.
   MissingUseCall:
     active: true
-    excludes: *testSources
+    excludes:
+      - '**/test/**'
+      - '**/unitTest/**'
+      - '**/integrationTest/**'
+      - '**/commonUnitTest/**'
+      - '**/jvmUnitTest/**'
+      - '**/commonIntegrationTest/**'
+      - '**/jvmIntegrationTest/**'
+      - '**/benchmarks/**'
+      - '**/kvant/testing/TestEtcds.kt'
   # Tests cast public collections to MutableList on purpose, to prove that they cannot be changed.
   DontDowncastCollectionTypes:
     active: true
