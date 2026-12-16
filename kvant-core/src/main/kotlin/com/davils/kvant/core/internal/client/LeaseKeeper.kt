@@ -51,6 +51,7 @@ import kotlin.time.TimeSource
 private val TICK: Duration = 250.milliseconds
 private val REOPEN_DELAY: Duration = 500.milliseconds
 private const val RENEW_FRACTION: Int = 3
+private const val LOOP: String = "lease-keepalive"
 
 internal class LeaseKeeper(
     private val invoker: Invoker,
@@ -78,7 +79,7 @@ internal class LeaseKeeper(
     private suspend fun register(id: Long, updates: Channel<Duration>) {
         lock.withLock {
             kept.getOrPut(id) { KeptLease(id) }.subscribers += updates
-            if (pump?.isActive != true) pump = scope.launch { pumped() }
+            if (pump?.isActive != true) pump = scope.launch { reporter.guarded(LOOP, ::failAll) { pumped() } }
         }
     }
 
@@ -172,13 +173,14 @@ internal class LeaseKeeper(
         val failure = EtcdException(EtcdFailure.Server(ServerError.LEASE_NOT_FOUND, StatusCode.NOT_FOUND))
         lease.subscribers.forEach { subscriber -> subscriber.close(failure) }
         reporter.publish { ClientEvent.LeaseLost(reporter.client, lease.id) }
+        reporter.log.leaseLost(lease.id)
     }
 
     fun closeAll(failure: EtcdException) {
         open.forEach { updates -> updates.close(failure) }
     }
 
-    private suspend fun failAll(failure: EtcdException) {
+    private suspend fun failAll(failure: Throwable) {
         lock.withLock {
             kept.values.forEach { lease -> lease.subscribers.forEach { subscriber -> subscriber.close(failure) } }
             kept.clear()

@@ -30,6 +30,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+private const val LOOP: String = "discovery"
+
 internal class Discoverer(
     private val discovery: Discovery,
     private val pool: EndpointPool,
@@ -42,8 +44,8 @@ internal class Discoverer(
 
     fun start(scope: CoroutineScope) {
         pool.replace(discovery.endpoints)
-        discovery.dnsSrv?.let { lookup -> scope.launch { looked(lookup) } }
-        discovery.memberSync?.let { sync -> scope.launch { synced(sync) } }
+        discovery.dnsSrv?.let { lookup -> scope.launch { reporter.guarded(LOOP) { looked(lookup) } } }
+        discovery.memberSync?.let { sync -> scope.launch { reporter.guarded(LOOP) { synced(sync) } } }
     }
 
     suspend fun refreshFromDns(lookup: DnsSrv): Boolean {
@@ -55,7 +57,7 @@ internal class Discoverer(
     suspend fun refreshFromMembers(): Boolean {
         val members = try {
             cluster.members()
-        } catch (expectedUnavailable: EtcdException) {
+        } catch (_: EtcdException) {
             return false
         }
         val urls = members.filter(::isServing).flatMap(Member::clientUrls)
@@ -84,6 +86,7 @@ internal class Discoverer(
         if (!pool.replace(endpoints.distinct())) return false
         val current = pool.endpoints
         reporter.publish { ClientEvent.EndpointsChanged(reporter.client, current) }
+        reporter.log.endpointsChanged(current)
         return true
     }
 

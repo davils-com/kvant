@@ -18,9 +18,11 @@
 
 package com.davils.kvant.core.config
 
+import com.davils.knot.failure.FailureHandler
 import com.davils.kore.core.annotation.DavilsDsl
 import com.davils.kore.core.annotation.DavilsInternal
 import com.davils.kore.core.dsl.ValidatingBuilder
+import com.davils.kore.kheck.Logger
 import com.davils.krypt.core.SecretText
 import com.davils.krypt.primitive.Crypto
 import com.davils.krypt.tls.TlsConfigurationBuilder
@@ -164,6 +166,30 @@ public class ClientConfigurationBuilder internal constructor() : ValidatingBuild
      */
     @DavilsInternal
     public var channelOpener: ChannelOpener? = null
+        set(value) {
+            checkOpen()
+            field = value
+        }
+
+    /**
+     * See [ClientConfiguration.logger]; [Logger.None] unless it is set.
+     *
+     * @throws IllegalStateException if this builder was evaluated already.
+     * @since 2.0.0
+     */
+    public var logger: Logger = Logger.None
+        set(value) {
+            checkOpen()
+            field = value
+        }
+
+    /**
+     * See [ClientConfiguration.failures]; `null` unless it is set.
+     *
+     * @throws IllegalStateException if this builder was evaluated already.
+     * @since 2.0.0
+     */
+    public var failures: FailureHandler? = null
         set(value) {
             checkOpen()
             field = value

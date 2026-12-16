@@ -47,7 +47,8 @@ private val READ_TRANSPORT_RETRIES: Set<StatusCode> = setOf(StatusCode.UNAVAILAB
 
 internal fun isStaleToken(error: ServerError): Boolean = error in AUTH_ERRORS
 
-internal fun isElecting(status: Status): Boolean = ServerError.of(status.description.orEmpty()) in ELECTIONS
+internal fun electionOf(status: Status): ServerError? =
+    ServerError.of(status.description.orEmpty()).takeIf { error -> error in ELECTIONS }
 
 internal fun isFinal(failure: EtcdFailure): Boolean {
     val error = (failure as? EtcdFailure.Server)?.error ?: return false

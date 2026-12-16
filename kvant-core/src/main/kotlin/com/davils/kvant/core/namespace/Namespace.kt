@@ -16,6 +16,7 @@
 
 package com.davils.kvant.core.namespace
 
+import com.davils.kvant.core.config.ClientConfiguration
 import com.davils.kvant.core.kv.KeyValueStore
 import com.davils.kvant.core.lease.Leases
 import com.davils.kvant.core.watch.Watcher
@@ -32,6 +33,14 @@ import kotlinx.io.bytestring.ByteString
  * @since 1.0.0
  */
 public interface Namespace {
+    /**
+     * The configuration of the client this namespace belongs to, whose [ClientConfiguration.logger] and
+     * [ClientConfiguration.failures] the coordination built on the namespace uses as well.
+     *
+     * @since 2.0.0
+     */
+    public val configuration: ClientConfiguration
+
     /**
      * The full prefix of this namespace, the prefixes of every enclosing namespace included.
      *

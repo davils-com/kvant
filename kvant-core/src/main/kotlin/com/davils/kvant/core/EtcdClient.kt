@@ -30,8 +30,9 @@ import com.davils.kvant.core.namespace.Namespace
  * A client connects lazily: creating it opens nothing, and the first call connects to a member. It keeps one
  * connection per member, shares it between every call, watch and lease of the client, and is safe to use from any
  * number of coroutines at once. Its background work runs in a child of the scope it was created with and its event
- * loop in threads of its own, which it releases when it closes. A client never logs; it reports through its
- * [com.davils.kvant.core.telemetry.Telemetry].
+ * loop in threads of its own, which it releases when it closes. It reports through its
+ * [com.davils.kvant.core.telemetry.Telemetry], logs through [ClientConfiguration.logger] and hands the unexpected
+ * failures of its background loops to [ClientConfiguration.failures].
  *
  * The [prefix] of a client is its configured namespace, so code given a client sees only that part of the store.
  *
@@ -43,7 +44,7 @@ public interface EtcdClient : Namespace, AutoCloseable {
      *
      * @since 1.0.0
      */
-    public val configuration: ClientConfiguration
+    override val configuration: ClientConfiguration
 
     /**
      * The endpoints the client currently uses, discovered or given.

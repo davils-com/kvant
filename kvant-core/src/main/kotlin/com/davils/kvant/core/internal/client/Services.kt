@@ -16,12 +16,14 @@
 
 package com.davils.kvant.core.internal.client
 
+import com.davils.kvant.core.config.ClientConfiguration
 import com.davils.kvant.core.internal.request.KeySpace
 import com.davils.kvant.core.kv.KeyValueStore
 import com.davils.kvant.core.lease.Leases
 import com.davils.kvant.core.watch.Watcher
 
 internal class Services(
+    val configuration: ClientConfiguration,
     private val invoker: Invoker,
     private val hub: WatchHub,
     private val keeper: LeaseKeeper,

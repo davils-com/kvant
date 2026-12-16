@@ -28,6 +28,7 @@ kreate {
 
 dependencies {
     api(libs.kore.core)
+    api(libs.kore.kheck)
     api(libs.konfetti.core)
     api(libs.kollect.core)
     api(libs.kontinuity.core)
@@ -38,6 +39,8 @@ dependencies {
     api(libs.krypt.tls)
     api(libs.konnect.core)
     api(libs.konnect.internet.protocol)
+    api(libs.knot.shutdown)
+    api(libs.knot.failure)
     api(libs.kotlinx.coroutines.core)
     api(libs.kotlinx.io.bytestring)
     api(libs.grpc.api)

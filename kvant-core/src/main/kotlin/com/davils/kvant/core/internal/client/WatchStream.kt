@@ -58,6 +58,7 @@ private const val BROADCAST: Long = -1L
 private const val ETCD_PREFIX: String = "etcdserver: "
 private const val DESCRIPTION: String = "desc = "
 private val REOPEN_DELAY: Duration = 250.milliseconds
+private const val LOOP: String = "watch"
 
 internal class WatchStream(
     private val invoker: Invoker,
@@ -87,7 +88,7 @@ internal class WatchStream(
                 stream.send(create)
                 creating.addLast(lastId)
             }
-            if (job?.isActive != true) job = scope.launch { streaming() }
+            if (job?.isActive != true) job = scope.launch { reporter.guarded(LOOP, ::failAll) { streaming() } }
         }
     }
 
@@ -107,7 +108,7 @@ internal class WatchStream(
         }
     }
 
-    suspend fun failAll(failure: EtcdException) {
+    suspend fun failAll(failure: Throwable) {
         lock.withLock {
             subscriptions.values.forEach { subscription -> subscription.outbox.close(failure) }
             subscriptions.clear()
@@ -137,7 +138,7 @@ internal class WatchStream(
     private suspend fun followed(opened: Opened) {
         val stream = opened.stream
         try {
-            resumed(stream, opened.token)
+            resumed(opened)
             stream.request(1)
             val probe = WatchProbe(invoker = invoker, opened = opened, ask = ::askedProgress)
             coroutineScope {
@@ -152,12 +153,15 @@ internal class WatchStream(
         }
     }
 
-    private suspend fun resumed(stream: Duplex, token: String?) {
+    private suspend fun resumed(opened: Opened) {
+        val stream = opened.stream
         lock.withLock {
             current = stream
-            currentToken = token
+            currentToken = opened.token
             creating.clear()
             progress.clear()
+            val resumed = subscriptions.values.count(Subscription::isCreated)
+            if (resumed > 0) reporter.log.watchStreamOpened(opened.endpoint, resumed)
             subscriptions.values.forEach { subscription ->
                 if (subscription.isCreated) {
                     reporter.publish { ClientEvent.WatchResumed(reporter.client, subscription.next) }
@@ -237,6 +241,7 @@ internal class WatchStream(
         val compactRevision = response.long(WatchResponseMessage.COMPACT_REVISION)
         val reason = reasonOf(response.string(WatchResponseMessage.CANCEL_REASON))
         if (isStaleToken(reason) && invoker.tokens.isRenewable) return renewed()
+        if (compactRevision > 0L) reporter.log.watchCompacted(compactRevision)
         val failure = EtcdFailure.Compacted(compactRevision).takeIf { compactRevision > 0L }
             ?: EtcdFailure.Server(reason, StatusCode.CANCELLED)
         lock.withLock {
@@ -260,7 +265,7 @@ internal class WatchStream(
 
     private fun encodedOrNull(request: Message): ByteArray? = try {
         invoker.encoded(request)
-    } catch (expectedTooLarge: EtcdException) {
+    } catch (_: EtcdException) {
         null
     }
 
@@ -286,7 +291,7 @@ internal class WatchStream(
     private suspend fun sent(subscription: Subscription, response: WatchResponse) {
         try {
             subscription.outbox.send(response)
-        } catch (expectedGone: ClosedSendChannelException) {
+        } catch (_: ClosedSendChannelException) {
             remove(subscription)
         }
     }

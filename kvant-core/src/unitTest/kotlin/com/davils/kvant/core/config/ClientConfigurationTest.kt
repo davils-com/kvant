@@ -14,14 +14,13 @@
  * limitations under the License.
  */
 
-@file:OptIn(DavilsInternal::class)
-
 package com.davils.kvant.core.config
 
-import com.davils.kore.core.annotation.DavilsInternal
+import com.davils.knot.failure.failures
 import com.davils.kore.core.validation.report.ValidationException
 import com.davils.kore.core.validation.violation.ViolationCode
 import com.davils.kore.core.version.SemanticVersion
+import com.davils.kore.kheck.Logger
 import com.davils.krypt.core.SecretText
 import com.davils.krypt.primitive.Crypto
 import com.davils.krypt.tls.TlsContext
@@ -30,6 +29,7 @@ import com.davils.krypt.tls.tls
 import com.davils.kvant.core.ClientViolationCodes
 import com.davils.kvant.core.etcdClient
 import com.davils.kvant.core.security.Authentication
+import com.davils.kvant.testing.RecordingLogger
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContain
@@ -227,6 +227,34 @@ class ClientConfigurationTest : FunSpec({
             configuration.resilience.toString() shouldContain "Resilience"
             configuration.version.toString() shouldContain "3.5.0"
             configuration.telemetry.toString() shouldContain "meters=false"
+        }
+    }
+
+    context("logging and failures") {
+        test("go nowhere unless they are set") {
+            val defaults = ClientConfigurationBuilder()
+            defaults.endpoints(SECURE)
+            val configuration = defaults.build()
+            configuration.logger shouldBe Logger.None
+            configuration.failures shouldBe null
+            configuration.toString() shouldContain "failures=false"
+        }
+
+        test("go to the logger and the failure handler that are set") {
+            val logger = RecordingLogger().child("app")
+            val handler = failures(clientScope)
+            val builder = ClientConfigurationBuilder()
+            builder.endpoints(SECURE)
+            builder.logger = logger
+            builder.failures = handler
+            val configuration = builder.build()
+            configuration.logger shouldBe logger
+            configuration.failures shouldBe handler
+            configuration.toString() shouldContain "logger=app"
+            configuration.toString() shouldContain "failures=true"
+            shouldThrow<IllegalStateException> { builder.logger = Logger.None }
+            shouldThrow<IllegalStateException> { builder.failures = null }
+            handler.close()
         }
     }
 })

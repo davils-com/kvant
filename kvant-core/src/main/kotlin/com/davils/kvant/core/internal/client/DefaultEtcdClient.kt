@@ -77,6 +77,9 @@ import kotlin.time.TimeSource
 private const val RETRY_NAME: String = "kvant.calls"
 private const val BULKHEAD_NAME: String = "kvant.calls"
 private const val BREAKER_PREFIX: String = "kvant.member-"
+private const val PHASE_WATCHES: String = "watches"
+private const val PHASE_BACKGROUND: String = "background"
+private const val PHASE_CHANNELS: String = "channels"
 
 internal class DefaultEtcdClient(
     override val configuration: ClientConfiguration,
@@ -88,7 +91,12 @@ internal class DefaultEtcdClient(
     private val members: AtomicInt = AtomicInt(0)
     private val job: Job = SupervisorJob(parent.coroutineContext[Job])
     private val scope: CoroutineScope = CoroutineScope(parent.coroutineContext + job)
-    private val reporter: Reporter = Reporter(configuration.name, configuration.telemetry)
+    private val reporter: Reporter = Reporter(
+        client = configuration.name,
+        telemetry = configuration.telemetry,
+        logger = configuration.logger,
+        failures = configuration.failures,
+    )
     private val environment: Environment = resilienceEnvironment()
     private val requests: MessageCodec = MessageCodec(
         CodecLimits(maxMessageBytes = configuration.limits.maxRequestBytes),
@@ -117,6 +125,7 @@ internal class DefaultEtcdClient(
             selection = configuration.selection,
             entropy = SecureEntropy,
             gateTimeout = configuration.timeouts.attempt,
+            breakerChanged = reporter.log::breakerChanged,
         ),
     )
     private val invoker: Invoker = Invoker(invokerParts())
@@ -128,6 +137,7 @@ internal class DefaultEtcdClient(
         reporter = reporter,
     )
     private val services: Services = Services(
+        configuration = configuration,
         invoker = invoker,
         hub = hub,
         keeper = keeper,
@@ -148,7 +158,7 @@ internal class DefaultEtcdClient(
     override val kv: KeyValueStore get() = root.kv
     override val watcher: Watcher get() = root.watcher
     override val leases: Leases get() = root.leases
-    override val cluster: Cluster get() = clusterClient
+    override val cluster: Cluster = clusterClient
     override val maintenance: Maintenance = MaintenanceClient(invoker, configuration.limits.maxSnapshotBytes)
     override val auth: Auth = AuthClient(invoker)
     override val endpoints: List<Endpoint> get() = pool.endpoints
@@ -165,10 +175,13 @@ internal class DefaultEtcdClient(
 
     override suspend fun shutdown() {
         if (!closed.compareAndSet(expectedValue = false, newValue = true)) return
+        reporter.log.shutdown(PHASE_WATCHES)
         hub.failAll(EtcdException(EtcdFailure.Closed))
         keeper.closeAll(EtcdException(EtcdFailure.Closed))
         val grace = configuration.timeouts.close
+        reporter.log.shutdown(PHASE_BACKGROUND)
         withTimeoutOrNull(grace) { job.cancelAndJoin() }
+        reporter.log.shutdown(PHASE_CHANNELS)
         val channels = pool.close()
         channels.forEach(ManagedChannel::shutdown)
         val deadline = TimeSource.Monotonic.markNow() + grace
@@ -180,6 +193,7 @@ internal class DefaultEtcdClient(
         }
         channels.forEach(ManagedChannel::shutdownNow)
         transport.close(grace)
+        reporter.log.closed()
     }
 
     override fun close() {
@@ -189,6 +203,7 @@ internal class DefaultEtcdClient(
         job.cancel()
         pool.close().forEach(ManagedChannel::shutdownNow)
         transport.close(Duration.ZERO)
+        reporter.log.closed()
     }
 
     override fun toString(): String = "EtcdClient(configuration=$configuration, isClosed=$isClosed)"
@@ -216,7 +231,7 @@ internal class DefaultEtcdClient(
     private suspend fun health(): Health {
         val status = try {
             maintenance.status()
-        } catch (expectedUnavailable: EtcdException) {
+        } catch (_: EtcdException) {
             null
         }
         if (status?.hasLeader != true) return Health.down(ReasonCode.Reported)

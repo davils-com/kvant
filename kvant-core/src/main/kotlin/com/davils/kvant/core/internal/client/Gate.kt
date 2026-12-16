@@ -79,13 +79,26 @@ internal class Gate(
     private fun judged(node: Node, pool: EndpointPool, response: Message): GateVerdict {
         val header = response.child(StatusResponseMessage.HEADER)
         node.memberId = header?.long(ResponseHeaderMessage.MEMBER_ID) ?: 0L
-        val leader = response.long(StatusResponseMessage.LEADER)
-        if (leader != 0L) pool.leader = leader
-        val version = SemanticVersion.parseOrNull(response.string(StatusResponseMessage.VERSION))
+        led(pool, response.long(StatusResponseMessage.LEADER))
+        val text = response.string(StatusResponseMessage.VERSION)
+        val version = SemanticVersion.parseOrNull(text)
         val isOld = version == null || version < policy.minimum
-        if (!isOld || !policy.isOlderRefused) return GateVerdict.ADMITTED
+        if (!isOld || !policy.isOlderRefused) return admitted(node, text)
         val code = ClientViolationCodes.VERSION_TOO_OLD
         reporter.publish { ClientEvent.EndpointRefused(reporter.client, node.endpoint, code) }
+        reporter.log.refused(node.endpoint, code)
         return GateVerdict.REFUSED
+    }
+
+    private fun admitted(node: Node, version: String): GateVerdict {
+        reporter.log.connected(node.endpoint, node.memberId, version)
+        return GateVerdict.ADMITTED
+    }
+
+    private fun led(pool: EndpointPool, leader: Long) {
+        val previous = pool.leader
+        if (leader == 0L || leader == previous) return
+        pool.leader = leader
+        reporter.log.leaderChanged(previous, leader)
     }
 }

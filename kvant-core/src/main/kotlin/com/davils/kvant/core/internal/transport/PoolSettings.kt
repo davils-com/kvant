@@ -17,6 +17,7 @@
 package com.davils.kvant.core.internal.transport
 
 import com.davils.kontinuity.circuitbreaker.CircuitBreaker
+import com.davils.kontinuity.circuitbreaker.CircuitState
 import com.davils.kore.core.random.Entropy
 import com.davils.kvant.core.endpoint.Endpoint
 import com.davils.kvant.core.endpoint.EndpointSelection
@@ -30,4 +31,5 @@ internal class PoolSettings(
     val selection: EndpointSelection,
     val entropy: Entropy,
     val gateTimeout: Duration,
+    val breakerChanged: (Endpoint, CircuitState) -> Unit = { _, _ -> },
 )

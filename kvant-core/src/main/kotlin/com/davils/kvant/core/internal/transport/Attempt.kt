@@ -18,13 +18,19 @@ package com.davils.kvant.core.internal.transport
 
 import com.davils.kontinuity.circuitbreaker.CircuitBreakerPermit
 
-internal class Attempt(val node: Node, private val permit: CircuitBreakerPermit?) {
+internal class Attempt(
+    val node: Node,
+    private val permit: CircuitBreakerPermit?,
+    private val observe: (settle: () -> Unit) -> Unit = { settle -> settle() },
+) {
     fun succeeded() {
-        permit?.onSuccess()
+        val settled = permit ?: return
+        observe { settled.onSuccess() }
     }
 
     fun failed(cause: Throwable) {
-        permit?.onFailure(cause)
+        val settled = permit ?: return
+        observe { settled.onFailure(cause) }
     }
 
     fun settled(isFault: Boolean, cause: Throwable) {

@@ -16,6 +16,7 @@
 
 package com.davils.kvant.core.internal.client
 
+import com.davils.kvant.core.config.ClientConfiguration
 import com.davils.kvant.core.internal.request.KeySpace
 import com.davils.kvant.core.kv.KeyValueStore
 import com.davils.kvant.core.lease.Leases
@@ -24,6 +25,7 @@ import com.davils.kvant.core.watch.Watcher
 import kotlinx.io.bytestring.ByteString
 
 internal class NamespaceView(private val space: KeySpace, private val services: Services) : Namespace {
+    override val configuration: ClientConfiguration get() = services.configuration
     override val prefix: ByteString get() = space.prefix
     override val kv: KeyValueStore = services.kv(space)
     override val watcher: Watcher = services.watcher(space)

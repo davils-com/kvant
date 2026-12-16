@@ -82,7 +82,7 @@ internal class Invoker(private val parts: InvokerParts) {
         val deadline = Deadline.after(callTimeout)
         try {
             val response = guarded(isBulkheaded = call.isGated) {
-                retried { attempt ->
+                retried(call.rpc.fullName) { attempt ->
                     attemptOnce(
                         call = call,
                         bytes = bytes,
@@ -256,8 +256,8 @@ internal class Invoker(private val parts: InvokerParts) {
         val code = StatusCode.of(failure.status.code.value())
         val isUnserved = verdict.isRetryable && !verdict.isTokenStale
         val isMemberFault = isUnserved || verdict.failure is EtcdFailure.Transport
-        settled(attempt = attempt, isFault = isMemberFault, failure = failure)
         val method = call.rpc.fullName
+        settled(attempt = attempt, isFault = isMemberFault, failure = failure, method = method)
         if (verdict.isRetryable) {
             parts.reporter.publish {
                 ClientEvent.Retrying(client = parts.reporter.client, method = method, attempt = number, code = code)
@@ -265,13 +265,15 @@ internal class Invoker(private val parts: InvokerParts) {
         }
         if (verdict.failure is EtcdFailure.OutcomeUnknown) {
             parts.reporter.publish { ClientEvent.OutcomeUnknown(parts.reporter.client, method, code) }
+            parts.reporter.log.outcomeUnknown(method, code)
         }
         return verdict.thrown(failure)
     }
 
-    private fun settled(attempt: Attempt, isFault: Boolean, failure: StatusException) {
-        if (isElecting(failure.status)) return attempt.released()
-        attempt.settled(isFault, failure)
+    private fun settled(attempt: Attempt, isFault: Boolean, failure: StatusException, method: String) {
+        val electing = electionOf(failure.status) ?: return attempt.settled(isFault, failure)
+        parts.reporter.log.electing(attempt.node.endpoint, method, electing)
+        attempt.released()
     }
 
     private suspend fun tokenFor(attempt: Attempt): String? {
@@ -299,7 +301,7 @@ internal class Invoker(private val parts: InvokerParts) {
         }
     }
 
-    private suspend fun <T> retried(block: suspend (Int) -> T): T {
+    private suspend fun <T> retried(method: String, block: suspend (Int) -> T): T {
         var number = 0
         return try {
             parts.retry.execute {
@@ -307,6 +309,7 @@ internal class Invoker(private val parts: InvokerParts) {
                 block(number)
             }
         } catch (exhausted: RetryableAttempt) {
+            parts.reporter.log.retriesExhausted(method, number, exhausted.failure)
             throw EtcdException(exhausted.failure, exhausted.cause ?: exhausted)
         }
     }

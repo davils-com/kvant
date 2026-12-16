@@ -18,6 +18,7 @@
 
 package com.davils.kvant.core.internal.transport
 
+import com.davils.kontinuity.circuitbreaker.CircuitBreaker
 import com.davils.kore.core.annotation.DavilsInternal
 import com.davils.kore.core.concurrency.Guard
 import com.davils.kore.core.concurrency.guard
@@ -119,7 +120,15 @@ internal class EndpointPool(private val settings: PoolSettings) {
 
     private fun permitted(node: Node): Attempt? {
         val breaker = node.breaker ?: return Attempt(node, permit = null)
-        return breaker.tryAcquirePermission()?.let { permit -> Attempt(node, permit) }
+        val permit = breaker.tryAcquirePermission()
+        return permit?.let { taken -> Attempt(node, taken) { settle -> observed(node, breaker, settle) } }
+    }
+
+    private fun observed(node: Node, breaker: CircuitBreaker, settle: () -> Unit) {
+        val before = breaker.state
+        settle()
+        val after = breaker.state
+        if (after != before) settings.breakerChanged(node.endpoint, after)
     }
 
     private suspend fun isAdmitted(node: Node): Boolean {
@@ -140,7 +149,7 @@ internal class EndpointPool(private val settings: PoolSettings) {
     private fun ordered(pinned: Endpoint?): List<Node> {
         val current = lock.locked { nodes }.filterNot(Node::isRefused)
         if (pinned != null) return current.filter { node -> node.endpoint == pinned }
-        val (suspects, trusted) = preferred(rotated(current)).partition(Node::isSuspect)
+        val [suspects, trusted] = preferred(rotated(current)).partition(Node::isSuspect)
         return trusted + suspects
     }
 
@@ -152,7 +161,7 @@ internal class EndpointPool(private val settings: PoolSettings) {
 
     private fun preferred(rotated: List<Node>): List<Node> {
         if (settings.selection != EndpointSelection.LEADER_PREFERRED) return rotated
-        val (leaders, others) = rotated.partition { node -> leader != 0L && node.memberId == leader }
+        val [leaders, others] = rotated.partition { node -> leader != 0L && node.memberId == leader }
         return leaders + others
     }
 

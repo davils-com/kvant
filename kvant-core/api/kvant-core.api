@@ -17,7 +17,7 @@ public final class com/davils/kvant/core/ClientViolationCodes {
 	public final fun getVERSION_TOO_OLD-J_S2PC0 ()Ljava/lang/String;
 }
 
-public abstract interface com/davils/kvant/core/EtcdClient : com/davils/kvant/core/namespace/Namespace, java/lang/AutoCloseable {
+public abstract interface class com/davils/kvant/core/EtcdClient : com/davils/kvant/core/namespace/Namespace, java/lang/AutoCloseable {
 	public abstract fun close ()V
 	public abstract fun getAuth ()Lcom/davils/kvant/core/auth/Auth;
 	public abstract fun getCluster ()Lcom/davils/kvant/core/cluster/Cluster;
@@ -63,7 +63,7 @@ public final class com/davils/kvant/core/Limits {
 	public static final field MIN_KEEPALIVE_MILLIS J
 }
 
-public abstract interface com/davils/kvant/core/auth/Auth {
+public abstract interface class com/davils/kvant/core/auth/Auth {
 	public abstract fun disable (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun enable (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun getRoles ()Lcom/davils/kvant/core/auth/Roles;
@@ -107,7 +107,7 @@ public final class com/davils/kvant/core/auth/PermissionType : java/lang/Enum {
 	public static fun values ()[Lcom/davils/kvant/core/auth/PermissionType;
 }
 
-public abstract interface com/davils/kvant/core/auth/Roles {
+public abstract interface class com/davils/kvant/core/auth/Roles {
 	public abstract fun add (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun delete (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun grantPermission (Ljava/lang/String;Lcom/davils/kvant/core/auth/PermissionType;Lkotlinx/io/bytestring/ByteString;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -118,7 +118,7 @@ public abstract interface com/davils/kvant/core/auth/Roles {
 	public static synthetic fun revokePermission$default (Lcom/davils/kvant/core/auth/Roles;Ljava/lang/String;Lkotlinx/io/bytestring/ByteString;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
-public abstract interface com/davils/kvant/core/auth/Users {
+public abstract interface class com/davils/kvant/core/auth/Users {
 	public abstract fun add (Ljava/lang/String;Lcom/davils/krypt/core/SecretText;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun changePassword (Ljava/lang/String;Lcom/davils/krypt/core/SecretText;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun delete (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -128,7 +128,7 @@ public abstract interface com/davils/kvant/core/auth/Users {
 	public abstract fun roles (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
-public abstract interface com/davils/kvant/core/cluster/Cluster {
+public abstract interface class com/davils/kvant/core/cluster/Cluster {
 	public abstract fun addMember (Ljava/util/List;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun addMember$default (Lcom/davils/kvant/core/cluster/Cluster;Ljava/util/List;ZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public abstract fun members (ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -163,8 +163,10 @@ public final class com/davils/kvant/core/cluster/MemberAddResult {
 public final class com/davils/kvant/core/config/ClientConfiguration : com/davils/kore/core/validation/Validatable {
 	public final fun getAuthentication ()Lcom/davils/kvant/core/security/Authentication;
 	public final fun getDiscovery ()Lcom/davils/kvant/core/endpoint/Discovery;
+	public final fun getFailures ()Lcom/davils/knot/failure/FailureHandler;
 	public final fun getIoThreads ()I
 	public final fun getLimits ()Lcom/davils/kvant/core/config/LimitSettings;
+	public final fun getLogger ()Lcom/davils/kore/kheck/Logger;
 	public final fun getName ()Ljava/lang/String;
 	public final fun getNamespace ()Lkotlinx/io/bytestring/ByteString;
 	public final fun getResilience ()Lcom/davils/kvant/core/config/Resilience;
@@ -191,7 +193,9 @@ public final class com/davils/kvant/core/config/ClientConfigurationBuilder : com
 	public final fun endpoints ([Ljava/lang/String;)V
 	public final fun getAuthentication ()Lcom/davils/kvant/core/security/Authentication;
 	public final fun getChannelOpener ()Lcom/davils/kvant/core/protocol/ChannelOpener;
+	public final fun getFailures ()Lcom/davils/knot/failure/FailureHandler;
 	public final fun getIoThreads ()I
+	public final fun getLogger ()Lcom/davils/kore/kheck/Logger;
 	public final fun getName ()Ljava/lang/String;
 	public final fun getNamespace ()Lkotlinx/io/bytestring/ByteString;
 	public final fun getSelection ()Lcom/davils/kvant/core/endpoint/EndpointSelection;
@@ -205,8 +209,10 @@ public final class com/davils/kvant/core/config/ClientConfigurationBuilder : com
 	public final fun resilience (Lkotlin/jvm/functions/Function1;)V
 	public final fun setAuthentication (Lcom/davils/kvant/core/security/Authentication;)V
 	public final fun setChannelOpener (Lcom/davils/kvant/core/protocol/ChannelOpener;)V
+	public final fun setFailures (Lcom/davils/knot/failure/FailureHandler;)V
 	public final fun setIoThreads (I)V
 	public final fun setLeaderRequired (Z)V
+	public final fun setLogger (Lcom/davils/kore/kheck/Logger;)V
 	public final fun setName (Ljava/lang/String;)V
 	public final fun setNamespace (Lkotlinx/io/bytestring/ByteString;)V
 	public final fun setSelection (Lcom/davils/kvant/core/endpoint/EndpointSelection;)V
@@ -459,7 +465,7 @@ public final class com/davils/kvant/core/failure/EtcdException : java/lang/Runti
 	public final fun getFailure ()Lcom/davils/kvant/core/failure/EtcdFailure;
 }
 
-public abstract interface com/davils/kvant/core/failure/EtcdFailure {
+public abstract interface class com/davils/kvant/core/failure/EtcdFailure {
 	public static final synthetic field Companion Lcom/davils/kvant/core/failure/EtcdFailure$Companion;
 	public static final field PRIME I
 	public abstract fun getDescription ()Ljava/lang/String;
@@ -650,6 +656,11 @@ public final class com/davils/kvant/core/failure/StatusCode$Companion {
 	public final fun of (I)Lcom/davils/kvant/core/failure/StatusCode;
 }
 
+public final class com/davils/kvant/core/failure/TransienceKt {
+	public static final fun etcdFailures (Lcom/davils/knot/failure/classify/FailureClassificationBuilder;)V
+	public static final fun isTransient (Lcom/davils/kvant/core/failure/EtcdFailure;)Z
+}
+
 public final class com/davils/kvant/core/kv/DeleteBuilder {
 	public final fun fromKey ()V
 	public final fun isPreviousReturned ()Z
@@ -721,7 +732,7 @@ public final class com/davils/kvant/core/kv/KeyValue {
 	public fun toString ()Ljava/lang/String;
 }
 
-public abstract interface com/davils/kvant/core/kv/KeyValueStore {
+public abstract interface class com/davils/kvant/core/kv/KeyValueStore {
 	public abstract fun compact (JZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun compact$default (Lcom/davils/kvant/core/kv/KeyValueStore;JZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public abstract fun delete (Lkotlinx/io/bytestring/ByteString;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -828,7 +839,7 @@ public final class com/davils/kvant/core/lease/LeaseTimeToLive {
 	public fun toString ()Ljava/lang/String;
 }
 
-public abstract interface com/davils/kvant/core/lease/Leases {
+public abstract interface class com/davils/kvant/core/lease/Leases {
 	public abstract fun grant-KLykuaI (JJLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun grant-KLykuaI$default (Lcom/davils/kvant/core/lease/Leases;JJLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public abstract fun keepAlive (J)Lkotlinx/coroutines/flow/Flow;
@@ -891,7 +902,7 @@ public final class com/davils/kvant/core/maintenance/HashKvResult {
 	public fun toString ()Ljava/lang/String;
 }
 
-public abstract interface com/davils/kvant/core/maintenance/Maintenance {
+public abstract interface class com/davils/kvant/core/maintenance/Maintenance {
 	public abstract fun alarms (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun defragment (Lcom/davils/kvant/core/endpoint/Endpoint;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun disarm (Lcom/davils/kvant/core/maintenance/Alarm;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -931,7 +942,8 @@ public final class com/davils/kvant/core/maintenance/ServerStatus {
 	public fun toString ()Ljava/lang/String;
 }
 
-public abstract interface com/davils/kvant/core/namespace/Namespace {
+public abstract interface class com/davils/kvant/core/namespace/Namespace {
+	public abstract fun getConfiguration ()Lcom/davils/kvant/core/config/ClientConfiguration;
 	public abstract fun getKv ()Lcom/davils/kvant/core/kv/KeyValueStore;
 	public abstract fun getLeases ()Lcom/davils/kvant/core/lease/Leases;
 	public abstract fun getPrefix ()Lkotlinx/io/bytestring/ByteString;
@@ -943,7 +955,7 @@ public final class com/davils/kvant/core/namespace/NamespacesKt {
 	public static final fun namespaced (Lcom/davils/kvant/core/namespace/Namespace;Ljava/lang/String;)Lcom/davils/kvant/core/namespace/Namespace;
 }
 
-public abstract interface com/davils/kvant/core/protocol/ChannelOpener {
+public abstract interface class com/davils/kvant/core/protocol/ChannelOpener {
 	public abstract fun open (Lcom/davils/kvant/core/endpoint/Endpoint;)Lio/grpc/ManagedChannel;
 }
 
@@ -1923,7 +1935,7 @@ public final class com/davils/kvant/core/protocol/schema/WatchService {
 	public final fun getWATCH ()Lcom/davils/kvant/core/protocol/Rpc;
 }
 
-public abstract interface com/davils/kvant/core/security/Authentication : com/davils/kore/core/validation/Validatable {
+public abstract interface class com/davils/kvant/core/security/Authentication : com/davils/kore/core/validation/Validatable {
 	public fun validate (Lcom/davils/kore/core/validation/ValidationScope;)V
 }
 
@@ -1956,7 +1968,7 @@ public final class com/davils/kvant/core/security/Authentication$Token : com/dav
 	public fun validate (Lcom/davils/kore/core/validation/ValidationScope;)V
 }
 
-public abstract interface com/davils/kvant/core/security/TransportSecurity {
+public abstract interface class com/davils/kvant/core/security/TransportSecurity {
 }
 
 public final class com/davils/kvant/core/security/TransportSecurity$Plaintext : com/davils/kvant/core/security/TransportSecurity {
@@ -1972,7 +1984,7 @@ public final class com/davils/kvant/core/security/TransportSecurity$Tls : com/da
 	public fun toString ()Ljava/lang/String;
 }
 
-public abstract interface com/davils/kvant/core/telemetry/ClientEvent : com/davils/konfetti/core/Event {
+public abstract interface class com/davils/kvant/core/telemetry/ClientEvent : com/davils/konfetti/core/Event {
 	public static final field Companion Lcom/davils/kvant/core/telemetry/ClientEvent$Companion;
 	public abstract fun getClient ()Ljava/lang/String;
 }
@@ -2068,7 +2080,7 @@ public final class com/davils/kvant/core/txn/NumericComparison {
 	public final fun prefix ()Lcom/davils/kvant/core/txn/NumericComparison;
 }
 
-public abstract interface com/davils/kvant/core/txn/OperationResult {
+public abstract interface class com/davils/kvant/core/txn/OperationResult {
 }
 
 public final class com/davils/kvant/core/txn/OperationResult$Deleted : com/davils/kvant/core/txn/OperationResult {
@@ -2185,7 +2197,7 @@ public final class com/davils/kvant/core/watch/WatchResponse {
 	public fun toString ()Ljava/lang/String;
 }
 
-public abstract interface com/davils/kvant/core/watch/Watcher {
+public abstract interface class com/davils/kvant/core/watch/Watcher {
 	public abstract fun requestProgress (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun watch (Lkotlinx/io/bytestring/ByteString;Lkotlin/jvm/functions/Function1;)Lkotlinx/coroutines/flow/Flow;
 	public static synthetic fun watch$default (Lcom/davils/kvant/core/watch/Watcher;Lkotlinx/io/bytestring/ByteString;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lkotlinx/coroutines/flow/Flow;

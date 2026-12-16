@@ -16,22 +16,30 @@
 
 package com.davils.kvant.core.internal.discovery
 
+import com.davils.knot.failure.FailureOrigin
+import com.davils.knot.failure.UnexpectedFailure
 import com.davils.kvant.core.EtcdClient
 import com.davils.kvant.core.config.ClientConfigurationBuilder
 import com.davils.kvant.core.endpoint.Discovery
 import com.davils.kvant.core.endpoint.DiscoveryBuilder
 import com.davils.kvant.core.endpoint.DnsSrv
 import com.davils.kvant.core.endpoint.Endpoint
+import com.davils.kvant.core.fixture.DEFECT
+import com.davils.kvant.core.fixture.recordOf
+import com.davils.kvant.core.fixture.recordingFailures
+import com.davils.kvant.core.fixture.textOf
 import com.davils.kvant.core.internal.client.Reporter
 import com.davils.kvant.core.internal.discovery.fixture.ListedCluster
 import com.davils.kvant.core.internal.discovery.fixture.UnreachableCluster
 import com.davils.kvant.core.internal.discovery.fixture.idlePool
 import com.davils.kvant.core.telemetry.Telemetry
+import com.davils.kvant.testing.RecordingLogger
 import com.davils.kvant.testing.testEtcd
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -43,6 +51,7 @@ import kotlin.time.Duration.Companion.seconds
 private const val DOMAIN: String = "example.com"
 private const val ANSWER: String = "0 0 2379 etcd-0.example.com."
 private const val WAIT_STEPS: Int = 50
+private const val PLAINTEXT: String = "http"
 
 private fun discoveryOf(block: DiscoveryBuilder.() -> Unit): Discovery {
     val builder = ClientConfigurationBuilder()
@@ -58,7 +67,7 @@ private fun discovererOf(discovery: Discovery, answers: List<String>?): Discover
     pool = idlePool(),
     cluster = UnreachableCluster,
     reporter = Reporter("test", Telemetry.None),
-    lookup = SrvLookup { answers },
+    lookup = { answers },
 )
 
 private suspend fun awaitEndpoints(client: EtcdClient, count: Int) {
@@ -132,12 +141,12 @@ class DiscovererTest : FunSpec({
                 cluster = ListedCluster(
                     listOf(
                         "https://evil.example.org:2379",
-                        "http://etcd-2.prod.example.com:2379",
+                        "$PLAINTEXT://etcd-2.prod.example.com:2379",
                         "https://etcd-1.prod.example.com:2379",
                     ),
                 ),
                 reporter = Reporter("test", Telemetry.None),
-                lookup = SrvLookup { null },
+                lookup = { null },
             )
             discoverer.refreshFromMembers() shouldBe true
             pool.endpoints.map { endpoint -> endpoint.toString() } shouldContainExactly listOf(
@@ -198,6 +207,32 @@ class DiscovererTest : FunSpec({
                     awaitEndpoints(client, count = 3)
                     client.endpoints shouldContainExactly etcd.members.map { it.endpoint }
                 }
+            }
+        }
+    }
+
+    test("a defect of a lookup goes to the failure handler and the log and ends the discovery") {
+        val logger = RecordingLogger()
+        val seen = CompletableDeferred<UnexpectedFailure>()
+        coroutineScope {
+            recordingFailures(seen).use { handler ->
+                val discoverer = Discoverer(
+                    discovery = discoveryOf { dnsSrv(DOMAIN) },
+                    pool = idlePool(),
+                    cluster = UnreachableCluster,
+                    reporter = Reporter(
+                        client = "test",
+                        telemetry = Telemetry.None,
+                        logger = logger,
+                        failures = handler,
+                    ),
+                    lookup = { error(DEFECT) },
+                )
+                val job = launch { discoverer.start(this) }
+                seen.await().origin shouldBe FailureOrigin.Component(kind = "etcd-discovery", name = "test")
+                job.join()
+                logger.recordOf("A background loop of the client failed unexpectedly").textOf("loop") shouldBe
+                    "discovery"
             }
         }
     }
