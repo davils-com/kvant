@@ -28,31 +28,34 @@ check:
       - ":kvant-core:clean"
       - ":kvant-concurrency:clean"
       - ":kvant-sync:clean"
-      - ":kvant-shutdown:clean"
       - ":kvant-testing:clean"
     tasks:
       - ":kvant-core:jar"
       - ":kvant-concurrency:jar"
       - ":kvant-sync:jar"
-      - ":kvant-shutdown:jar"
       - ":kvant-testing:jar"
     artifacts:
       - "kvant-core/build/libs/*.jar"
       - "kvant-concurrency/build/libs/*.jar"
       - "kvant-sync/build/libs/*.jar"
-      - "kvant-shutdown/build/libs/*.jar"
       - "kvant-testing/build/libs/*.jar"
 
+# Kvant runs on the JVM alone and its integration tests need the Docker of ubuntu-latest, so every event checks on
+# Linux only.
 policy:
   push-develop:
     stages: [check, snapshot]
+    os: [ubuntu-latest]
     overrides:
       check:
         reproducible: { enabled: true }
   push-main:
+    os: [ubuntu-latest]
     overrides:
       check:
         reproducible: { enabled: true }
+  tag:
+    os: [ubuntu-latest]
 
 security:
   gradle:
@@ -66,7 +69,6 @@ publish:
     - ":kvant-core:publishAllPublicationsToDavilsRepository"
     - ":kvant-concurrency:publishAllPublicationsToDavilsRepository"
     - ":kvant-sync:publishAllPublicationsToDavilsRepository"
-    - ":kvant-shutdown:publishAllPublicationsToDavilsRepository"
     - ":kvant-testing:publishAllPublicationsToDavilsRepository"
     - ":kvant-bom:publishAllPublicationsToDavilsRepository"
 
@@ -88,9 +90,6 @@ release:
       - path: com/davils/kvant-sync
         artifact: kvant-sync
         task: ":kvant-sync:publishMavenPublicationToDavilsRepository"
-      - path: com/davils/kvant-shutdown
-        artifact: kvant-shutdown
-        task: ":kvant-shutdown:publishMavenPublicationToDavilsRepository"
       - path: com/davils/kvant-testing
         artifact: kvant-testing
         task: ":kvant-testing:publishMavenPublicationToDavilsRepository"
@@ -102,7 +101,6 @@ release:
       - "kvant-core/build/libs/*.jar"
       - "kvant-concurrency/build/libs/*.jar"
       - "kvant-sync/build/libs/*.jar"
-      - "kvant-shutdown/build/libs/*.jar"
       - "kvant-testing/build/libs/*.jar"
   github-release:
     enabled: false
