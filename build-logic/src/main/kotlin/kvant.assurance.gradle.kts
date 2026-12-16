@@ -105,7 +105,6 @@ kreate {
                 ":kvant-core",
                 ":kvant-concurrency",
                 ":kvant-sync",
-                ":kvant-shutdown",
                 ":kvant-testing",
                 ":kvant-benchmark",
             )

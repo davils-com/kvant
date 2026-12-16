@@ -29,7 +29,6 @@ dependencies {
         api(project(":kvant-core"))
         api(project(":kvant-concurrency"))
         api(project(":kvant-sync"))
-        api(project(":kvant-shutdown"))
         api(project(":kvant-testing"))
     }
 }

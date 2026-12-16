@@ -34,6 +34,11 @@ public final class com/davils/kvant/core/EtcdClientsKt {
 	public static synthetic fun etcdClient$default (Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/CoroutineDispatcher;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/davils/kvant/core/EtcdClient;
 }
 
+public final class com/davils/kvant/core/EtcdShutdownsKt {
+	public static final fun etcdClient (Lcom/davils/knot/shutdown/ShutdownPlanBuilder;Lcom/davils/kvant/core/EtcdClient;Ljava/lang/String;)V
+	public static synthetic fun etcdClient$default (Lcom/davils/knot/shutdown/ShutdownPlanBuilder;Lcom/davils/kvant/core/EtcdClient;Ljava/lang/String;ILjava/lang/Object;)V
+}
+
 public final class com/davils/kvant/core/Limits {
 	public static final field DEFAULT_MAX_FRAGMENT_EVENTS I
 	public static final field DEFAULT_MAX_REQUEST_BYTES I

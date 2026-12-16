@@ -102,7 +102,6 @@ rootProject.name = "kvant"
 include(":kvant-core")
 include(":kvant-concurrency")
 include(":kvant-sync")
-include(":kvant-shutdown")
 include(":kvant-testing")
 include(":kvant-bom")
 include(":kvant-benchmark")

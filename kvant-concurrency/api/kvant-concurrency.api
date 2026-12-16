@@ -3,7 +3,7 @@ public final class com/davils/kvant/concurrency/CoordinationException : java/lan
 	public final fun getFailure ()Lcom/davils/kvant/concurrency/CoordinationFailure;
 }
 
-public abstract interface com/davils/kvant/concurrency/CoordinationFailure {
+public abstract interface class com/davils/kvant/concurrency/CoordinationFailure {
 }
 
 public final class com/davils/kvant/concurrency/CoordinationFailure$AttemptsExhausted : com/davils/kvant/concurrency/CoordinationFailure {
@@ -72,6 +72,11 @@ public final class com/davils/kvant/concurrency/SessionSettings : com/davils/kor
 	public final fun getTtl-UwyO8pc ()J
 	public fun toString ()Ljava/lang/String;
 	public fun validate (Lcom/davils/kore/core/validation/ValidationScope;)V
+}
+
+public final class com/davils/kvant/concurrency/SessionShutdownsKt {
+	public static final fun session (Lcom/davils/knot/shutdown/ShutdownPlanBuilder;Lcom/davils/kvant/concurrency/Session;Ljava/lang/String;)V
+	public static synthetic fun session$default (Lcom/davils/knot/shutdown/ShutdownPlanBuilder;Lcom/davils/kvant/concurrency/Session;Ljava/lang/String;ILjava/lang/Object;)V
 }
 
 public final class com/davils/kvant/concurrency/SessionsKt {
@@ -204,7 +209,7 @@ public final class com/davils/kvant/concurrency/stm/StmSettings : com/davils/kor
 	public fun validate (Lcom/davils/kore/core/validation/ValidationScope;)V
 }
 
-public abstract interface com/davils/kvant/concurrency/stm/StmTransaction {
+public abstract interface class com/davils/kvant/concurrency/stm/StmTransaction {
 	public abstract fun delete (Lkotlinx/io/bytestring/ByteString;)V
 	public abstract fun get (Lkotlinx/io/bytestring/ByteString;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun modRevision (Lkotlinx/io/bytestring/ByteString;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

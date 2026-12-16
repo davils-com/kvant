@@ -28,6 +28,7 @@ kreate {
 
 dependencies {
     api(project(":kvant-core"))
+    api(libs.knot.shutdown)
 }
 
 val testConfigurations: Set<String> = setOf("unitTestImplementation", "integrationTestImplementation")
