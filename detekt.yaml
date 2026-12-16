@@ -105,7 +105,7 @@ ktlint:
   MultilineExpressionWrapping:
     active: false
 
-potential-bugs:
+standard-library:
   # Tests keep clients and fakes open on purpose, to inspect them after the act or to hand them to a shutdown plan.
   MissingUseCall:
     active: true
@@ -114,6 +114,8 @@ potential-bugs:
   DontDowncastCollectionTypes:
     active: true
     excludes: *testSources
+
+potential-bugs:
   # Tests included: a test never needs lateinit either.
   LateinitUsage:
     active: true

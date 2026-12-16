@@ -21,7 +21,7 @@ package com.davils.kvant.core.protocol
 import com.davils.kore.core.annotation.DavilsInternal
 import com.davils.kore.core.collection.immutableList
 import com.davils.kore.core.collection.immutableMap
-import com.davils.kore.core.failure.contained
+import com.davils.kore.core.failure.isolated
 import com.davils.kvant.core.protocol.internal.ProtoReader
 import com.davils.kvant.core.protocol.internal.ProtoWriter
 import com.davils.kvant.core.protocol.internal.WireType
@@ -180,20 +180,30 @@ public class MessageCodec(public val limits: CodecLimits = CodecLimits.DEFAULT) 
             )
         }
         return when (field.kind) {
-            FieldKind.MESSAGE -> nested(
-                schema = field.messageSchema,
-                reader = reader.window(),
-                depth = state.depth + 1,
-                budget = state.budget,
-            )
+            FieldKind.MESSAGE -> {
+                nested(
+                    schema = field.messageSchema,
+                    reader = reader.window(),
+                    depth = state.depth + 1,
+                    budget = state.budget,
+                )
+            }
 
-            FieldKind.BYTES -> ByteString(reader.window().remaining())
+            FieldKind.BYTES -> {
+                ByteString(reader.window().remaining())
+            }
 
-            FieldKind.STRING -> utf8(reader.window().remaining())
+            FieldKind.STRING -> {
+                utf8(reader.window().remaining())
+            }
 
-            FieldKind.INT64, FieldKind.UINT64, FieldKind.INT32, FieldKind.UINT32 -> scalar(field.kind, reader.varint())
+            FieldKind.INT64, FieldKind.UINT64, FieldKind.INT32, FieldKind.UINT32 -> {
+                scalar(field.kind, reader.varint())
+            }
 
-            FieldKind.ENUM, FieldKind.BOOL -> scalar(field.kind, reader.varint())
+            FieldKind.ENUM, FieldKind.BOOL -> {
+                scalar(field.kind, reader.varint())
+            }
         }
     }
 
@@ -254,7 +264,7 @@ public class MessageCodec(public val limits: CodecLimits = CodecLimits.DEFAULT) 
 
         fun scalarBits(value: Any): Long = value as? Long ?: (value == true).compareTo(false).toLong()
 
-        fun utf8(bytes: ByteArray): String = contained { bytes.decodeToString(throwOnInvalidSequence = true) }
+        fun utf8(bytes: ByteArray): String = isolated { bytes.decodeToString(throwOnInvalidSequence = true) }
             .getOrElse { throw MalformedMessageException("a string is not valid UTF-8") }
     }
 }

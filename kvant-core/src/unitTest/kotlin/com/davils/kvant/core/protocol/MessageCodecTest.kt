@@ -19,7 +19,7 @@
 package com.davils.kvant.core.protocol
 
 import com.davils.kore.core.annotation.DavilsInternal
-import com.davils.kore.core.failure.contained
+import com.davils.kore.core.failure.isolated
 import com.davils.kvant.core.protocol.fixture.OtherMessage
 import com.davils.kvant.core.protocol.fixture.SampleMessage
 import com.davils.kvant.core.protocol.fixture.sampleMessages
@@ -131,7 +131,7 @@ class MessageCodecTest : FunSpec({
     context("hostile bytes") {
         test("never escape as anything but a malformed message") {
             checkAll(Arb.byteArray(Arb.int(0..FUZZ_LENGTH), Arb.byte())) { bytes ->
-                val outcome = contained { codec.decode(SampleMessage, bytes) }
+                val outcome = isolated { codec.decode(SampleMessage, bytes) }
                 val failure = outcome.exceptionOrNull()
                 (failure == null || failure is MalformedMessageException) shouldBe true
             }

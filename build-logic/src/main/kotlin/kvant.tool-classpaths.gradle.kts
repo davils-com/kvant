@@ -21,6 +21,8 @@ plugins {
 val catalog: VersionCatalog = the<VersionCatalogsExtension>().named("libs")
 val jacksonFloor: String = catalog.findVersion("tooling-jackson").get().requiredVersion
 val bouncyCastleFloor: String = catalog.findVersion("tooling-bouncycastle").get().requiredVersion
+val openTelemetryFloor: String = catalog.findVersion("tooling-opentelemetry").get().requiredVersion
+val guavaFloor: String = catalog.findVersion("tooling-guava").get().requiredVersion
 
 kreate {
     project {
@@ -29,6 +31,11 @@ kreate {
                 exclude("jackson-annotations")
             }
             floor("org.bouncycastle", bouncyCastleFloor)
+            floor("io.opentelemetry", openTelemetryFloor)
+            floor("com.google.guava", guavaFloor) {
+                exclude("failureaccess")
+                exclude("listenablefuture")
+            }
         }
     }
 }
