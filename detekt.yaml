@@ -105,6 +105,13 @@ ktlint:
   MultilineExpressionWrapping:
     active: false
 
+coroutines:
+  # The rule asks exceptions with fields to implement CopyableThrowable, an experimental API of kotlinx-coroutines,
+  # which would become part of the public types of EtcdException, CoordinationException and OrderViolationException.
+  # The fields carry the typed failure, which a recovered copy without them would lose.
+  MissingStackTraceRecoverable:
+    active: false
+
 standard-library:
   # Tests keep clients and fakes open on purpose, to inspect them after the act or to hand them to a shutdown plan.
   MissingUseCall:

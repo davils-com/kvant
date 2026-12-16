@@ -15,6 +15,7 @@ krypt = "2.0.0"
 # kotlinx
 coroutines = "1.11.0"
 kotlinx-io = "0.9.3"
+jetbrains-annotations = "23.0.0"
 
 # transport of gRPC; the messages of etcd are encoded by kvant itself, so no protobuf runtime is needed
 grpc = "1.86.0"
@@ -38,6 +39,8 @@ tooling-bouncycastle = "1.87"
 tooling-opentelemetry = "1.69.0"
 #noinspection UnusedVersionCatalogEntry
 tooling-guava = "33.8.0-jre"
+#noinspection UnusedVersionCatalogEntry
+tooling-lz4 = "1.16.0"
 
 [libraries]
 # kore
@@ -80,6 +83,8 @@ krypt-testing = { module = "com.davils:krypt-testing", version.ref = "krypt" }
 # coroutines
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
+# annotations: lifted by a constraint on the empty main class path of the benchmarks, to the version of the coroutines
+jetbrains-annotations = { module = "org.jetbrains:annotations", version.ref = "jetbrains-annotations" }
 
 # io
 kotlinx-io-bytestring = { module = "org.jetbrains.kotlinx:kotlinx-io-bytestring", version.ref = "kotlinx-io" }
