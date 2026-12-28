@@ -15,7 +15,7 @@ krypt = "2.0.0"
 # kotlinx
 coroutines = "1.11.0"
 kotlinx-io = "0.9.3"
-jetbrains-annotations = "23.0.0"
+jetbrains-annotations = "26.1.0"
 
 # transport of gRPC; the messages of etcd are encoded by kvant itself, so no protobuf runtime is needed
 grpc = "1.86.0"
