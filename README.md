@@ -40,7 +40,7 @@ dependencyResolutionManagement {
 ```kotlin
 // build.gradle.kts
 dependencies {
-    implementation(platform("com.davils:kvant-bom:2.0.0"))
+    implementation(platform("com.davils:kvant-bom:2.0.1"))
     implementation("com.davils:kvant-core")
     implementation("com.davils:kvant-concurrency")
     testImplementation("com.davils:kvant-testing")

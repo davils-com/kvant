@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2.0.1 - 2026-12-29
+
+### Changed
+
+- **Kvant builds on Kore 3.5.0, konfetti 2.1.2, kollect 3.1.0, Kontinuity 3.1.0, Konnect 2.3.0, Knot 4.0.1, krypt 2.1.1,
+  Kreate 5.12.2 and the pipeline of kotlin-workflow 2.2.0.** The API of Kvant is unchanged.
+- The integration tests run against etcd 3.5.37, 3.6.18 and 3.7.5. The etcd in memory of kvant-testing reports 3.7.5
+  unless another version is set.
+- A build of main and a release no longer wait for a macOS runner. develop still tests on macOS when a runner is free.
+
 ## 2.0.0 - 2026-12-16
 
 Kvant logs through kore-kheck and hands the unexpected failures of its background loops to a failure handler of
