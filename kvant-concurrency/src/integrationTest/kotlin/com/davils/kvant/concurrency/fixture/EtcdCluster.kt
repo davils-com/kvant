@@ -30,7 +30,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-val VERSIONS: List<String> = listOf("v3.5.36", "v3.6.17", "v3.7.4")
+val VERSIONS: List<String> = listOf("v3.5.37", "v3.6.18", "v3.7.5")
 
 private const val CLIENT_PORT: Int = 2379
 private const val PEER_PORT: Int = 2380

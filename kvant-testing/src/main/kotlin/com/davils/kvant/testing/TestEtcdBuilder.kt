@@ -37,7 +37,7 @@ public class TestEtcdBuilder internal constructor() {
     public var members: Int = 1
 
     /**
-     * The version the members report, such as `3.7.4`; [DEFAULT_VERSION] unless it is set.
+     * The version the members report, such as `3.7.5`; [DEFAULT_VERSION] unless it is set.
      *
      * @since 1.0.0
      */
@@ -79,11 +79,11 @@ public class TestEtcdBuilder internal constructor() {
      */
     public companion object {
         /**
-         * The version the members report unless another is set: `3.7.4`.
+         * The version the members report unless another is set: `3.7.5`.
          *
          * @since 1.0.0
          */
-        public const val DEFAULT_VERSION: String = "3.7.4"
+        public const val DEFAULT_VERSION: String = "3.7.5"
 
         /**
          * The most members of a test etcd: 7.

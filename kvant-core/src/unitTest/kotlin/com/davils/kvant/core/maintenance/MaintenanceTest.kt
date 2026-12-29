@@ -33,7 +33,7 @@ class MaintenanceTest : FunSpec({
     test("the status of every member is read") {
         withEtcd(options = { members = 2 }) { etcd, client ->
             val status = client.maintenance.status(etcd.members.last().endpoint)
-            status.version shouldBe "3.7.4"
+            status.version shouldBe "3.7.5"
             status.hasLeader shouldBe true
             status.header.memberId shouldBe etcd.members.last().id
             status.errors shouldBe emptyList()

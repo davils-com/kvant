@@ -29,7 +29,7 @@ import org.testcontainers.lifecycle.Startables
 import org.testcontainers.utility.DockerImageName
 import java.time.Duration
 
-val VERSIONS: List<String> = listOf("v3.5.36", "v3.6.17", "v3.7.4")
+val VERSIONS: List<String> = listOf("v3.5.37", "v3.6.18", "v3.7.5")
 const val OLD_VERSION: String = "v3.4.45"
 
 private const val IMAGE: String = "gcr.io/etcd-development/etcd"
