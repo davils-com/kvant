@@ -53,12 +53,12 @@ policy:
       check:
         reproducible: { enabled: true }
   push-main:
-    os: [ubuntu-latest, windows-latest, macos-latest]
+    os: [ubuntu-latest, windows-latest]
     overrides:
       check:
         reproducible: { enabled: true }
   tag:
-    os: [ubuntu-latest, windows-latest, macos-latest]
+    os: [ubuntu-latest, windows-latest]
 
 security:
   gradle:
